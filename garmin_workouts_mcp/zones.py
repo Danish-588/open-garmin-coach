@@ -260,3 +260,97 @@ def compute_training_zones(
         raise ValueError("max_hr must be provided when resting_hr is specified")
 
     return result
+
+
+def compute_race_strategy(
+    distance: str | float,
+    target_time: str,
+    strategy: str = "negative_split",
+) -> dict:
+    """Calculate race-day checkpoint splits and fueling schedule.
+
+    Args:
+        distance: Named race ('5k', '10k', 'half', 'marathon', '50k') or km value.
+        target_time: Goal finish time ('MM:SS' or 'H:MM:SS').
+        strategy: One of ``'even'``, ``'negative_split'`` (first half ~1.5% slower,
+            second half ~1.5% faster), or ``'conservative_start'`` (first 25% eased).
+
+    Returns:
+        Dictionary with average paces, checkpoint splits, and fueling cues.
+    """
+    valid_strategies = {"even", "negative_split", "conservative_start"}
+    strat = strategy.strip().lower()
+    if strat not in valid_strategies:
+        raise ValueError(
+            f"Unsupported strategy '{strategy}'. Choose from: {', '.join(sorted(valid_strategies))}"
+        )
+
+    dist_label, dist_km = resolve_distance_km(distance)
+    total_sec = parse_duration_seconds(target_time)
+    avg_sec_per_km = total_sec / dist_km
+
+    # Choose clean checkpoint intervals based on distance
+    step_km = 1.0 if dist_km <= 10.0 else 5.0
+    checkpoints: list[float] = []
+    pos = step_km
+    while pos < dist_km - 0.1:
+        checkpoints.append(round(pos, 2))
+        pos += step_km
+    checkpoints.append(round(dist_km, 3))
+
+    # Build segment pace weights that average out to exactly total_sec
+    prev = 0.0
+    raw_segments: list[tuple[float, float, float]] = []
+    for cp in checkpoints:
+        seg_len = cp - prev
+        midpoint_frac = (prev + seg_len / 2.0) / dist_km
+        if strat == "even":
+            weight = 1.0
+        elif strat == "negative_split":
+            # Smoothly transitions from +1.5% slower early to -1.5% faster late
+            weight = 1.015 - 0.03 * midpoint_frac
+        else:
+            # Conservative opening quarter (+2.5%), steady middle, slight kick late
+            weight = 1.025 if midpoint_frac < 0.25 else (0.995 if midpoint_frac < 0.8 else 0.985)
+        raw_segments.append((cp, seg_len, seg_len * weight))
+        prev = cp
+
+    weighted_sum = sum(w for _, _, w in raw_segments)
+    cumulative = 0.0
+    splits: list[dict] = []
+    for cp, seg_len, weighted in raw_segments:
+        seg_sec = total_sec * (weighted / weighted_sum)
+        cumulative += seg_sec
+        seg_mpk = (seg_sec / seg_len) / 60.0
+        splits.append({
+            "checkpoint_km": cp,
+            "segment_pace_km": f"{format_pace(seg_mpk)} /km",
+            "segment_pace_mi": f"{format_pace(seg_mpk, True)} /mi",
+            "elapsed": format_duration(round(cumulative)),
+        })
+
+    # Practical carb fueling plan for races over 75 minutes
+    fueling_cues: list[dict] = []
+    if total_sec >= 4500:
+        interval_min = 35
+        t_min = interval_min
+        gel_num = 1
+        while t_min < (total_sec / 60.0) - 15:
+            fueling_cues.append({
+                "elapsed_min": t_min,
+                "cue": f"Gel / 25–30g carbs #{gel_num} + water at aid station",
+            })
+            t_min += interval_min
+            gel_num += 1
+
+    return {
+        "distance": dist_label,
+        "distance_km": dist_km,
+        "target_time": format_duration(total_sec),
+        "strategy": strat,
+        "average_pace_km": f"{format_pace(avg_sec_per_km / 60.0)} /km",
+        "average_pace_mi": f"{format_pace(avg_sec_per_km / 60.0, True)} /mi",
+        "splits": splits,
+        "fueling_cues": fueling_cues,
+    }
+

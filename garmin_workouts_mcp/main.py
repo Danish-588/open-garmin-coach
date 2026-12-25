@@ -12,6 +12,7 @@ import garth
 from fastmcp import FastMCP
 
 from . import __version__
+from .calendar_export import build_ics_calendar
 from .garmin_workout import make_payload
 from .planner import build_training_block
 from .profile import (
@@ -19,7 +20,7 @@ from .profile import (
     fetch_personal_records,
     fetch_training_readiness,
 )
-from .zones import compute_training_zones, format_duration
+from .zones import compute_race_strategy, compute_training_zones, format_duration
 
 LIST_WORKOUTS_ENDPOINT = "/workout-service/workouts"
 GET_WORKOUT_ENDPOINT = "/workout-service/workout/{workout_id}"
@@ -428,6 +429,117 @@ def generate_training_block(
         resting_hr=resting_hr,
         deload_every=deload_every,
     )
+
+
+@mcp.tool
+def calculate_race_strategy(
+    distance: str,
+    target_time: str,
+    strategy: str = "negative_split",
+) -> dict:
+    """
+    Generate race-day checkpoint splits and a practical carb/gel fueling timeline.
+
+    Args:
+        distance: Race distance ('5k', '10k', 'half', 'marathon', '50k', or km).
+        target_time: Goal finish time in 'MM:SS' or 'H:MM:SS' format.
+        strategy: Pacing profile ('even', 'negative_split', or 'conservative_start').
+
+    Returns:
+        Dictionary with average paces, checkpoint splits, and fueling cues.
+    """
+    return compute_race_strategy(
+        distance=distance,
+        target_time=target_time,
+        strategy=strategy,
+    )
+
+
+@mcp.tool
+def export_block_to_ics(
+    items: list[dict],
+    calendar_name: str = "open-garmin-coach Training Plan",
+    default_start_time: str | None = None,
+) -> dict:
+    """
+    Export scheduled Garmin workout items to an RFC 5545 `.ics` calendar string
+    compatible with Google Calendar, Apple Calendar, and Outlook so training
+    sessions block time alongside real-life meetings.
+
+    Args:
+        items: List of `{"date": "YYYY-MM-DD", "workout": {...}}` entries.
+        calendar_name: Calendar display title.
+        default_start_time: Optional `HH:MM` 24-hour local start time (e.g., "06:30").
+            If omitted, creates timezone-safe all-day events.
+
+    Returns:
+        Dictionary with `event_count` and `ics` text content.
+    """
+    ics_text = build_ics_calendar(
+        items,
+        calendar_name=calendar_name,
+        default_start_time=default_start_time,
+    )
+    return {
+        "event_count": ics_text.count("BEGIN:VEVENT"),
+        "ics": ics_text,
+    }
+
+
+@mcp.tool
+def check_calendar_conflicts(dates: list[str]) -> dict:
+    """
+    Inspect the athlete's existing Garmin Connect calendar before bulk-scheduling
+    a new block to detect dates that already have scheduled workouts.
+
+    Args:
+        dates: List of candidate ISO dates (`YYYY-MM-DD`) to check.
+
+    Returns:
+        Dictionary with `checked_dates`, `conflicts` (date -> existing items),
+        and `clear_dates`.
+    """
+    parsed_dates: list[tuple[str, datetime]] = []
+    months_needed: set[tuple[int, int]] = set()
+    for d in dates:
+        try:
+            dt = datetime.strptime(d, "%Y-%m-%d")
+        except ValueError:
+            raise ValueError(f"Date '{d}' must be in ISO format (YYYY-MM-DD)") from None
+        parsed_dates.append((d, dt))
+        months_needed.add((dt.year, dt.month))
+
+    scheduled_by_date: dict[str, list[dict]] = {}
+    for year, month in sorted(months_needed):
+        endpoint = CALENDAR_MONTH_ENDPOINT.format(year=year, month=month - 1)
+        cal = garth.connectapi(endpoint)
+        cal_items = cal.get("calendarItems", []) if isinstance(cal, dict) else []
+        for entry in cal_items:
+            if not isinstance(entry, dict):
+                continue
+            item_date = entry.get("date")
+            item_type = str(entry.get("itemType", "")).lower()
+            if item_date and (item_type == "workout" or entry.get("workoutId") or entry.get("workouts")):
+                scheduled_by_date.setdefault(item_date, []).append({
+                    "id": entry.get("id") or entry.get("workoutId"),
+                    "title": entry.get("title") or entry.get("workoutName") or "Scheduled workout",
+                    "itemType": entry.get("itemType", "workout"),
+                })
+
+    conflicts: dict[str, list[dict]] = {}
+    clear_dates: list[str] = []
+    for iso, _ in parsed_dates:
+        if iso in scheduled_by_date:
+            conflicts[iso] = scheduled_by_date[iso]
+        else:
+            clear_dates.append(iso)
+
+    return {
+        "checked_dates": len(parsed_dates),
+        "conflict_count": len(conflicts),
+        "conflicts": conflicts,
+        "clear_dates": clear_dates,
+    }
 
 
 @mcp.tool
@@ -942,6 +1054,64 @@ def cli_profile(days: int = 28, out_path: str | None = None) -> int:
     return 0
 
 
+def cli_export_ics(
+    input_path: str,
+    out_path: str | None = None,
+    start_time: str | None = None,
+    calendar_name: str = "open-garmin-coach Training Plan",
+) -> int:
+    """Convert a bulk schedule JSON file into an RFC 5545 .ics calendar file."""
+    try:
+        raw = json.loads(Path(input_path).read_text(encoding="utf-8"))
+        items = raw["items"] if isinstance(raw, dict) and isinstance(raw.get("items"), list) else []
+        if not items:
+            raise ValueError("Input JSON must contain a non-empty 'items' array with dates and workouts")
+        ics_text = build_ics_calendar(
+            items,
+            calendar_name=calendar_name,
+            default_start_time=start_time,
+        )
+    except Exception as e:  # noqa: BLE001
+        print(f"Error exporting ICS: {e}", file=sys.stderr)
+        return 1
+
+    if out_path:
+        Path(out_path).write_text(ics_text, encoding="utf-8")
+        print(f"Exported {ics_text.count('BEGIN:VEVENT')} workouts to {out_path}")
+    else:
+        print(ics_text, end="")
+    return 0
+
+
+def cli_pace(distance: str, target_time: str, strategy: str = "negative_split", as_json: bool = False) -> int:
+    """Print a race-day pacing and fueling plan."""
+    try:
+        plan = compute_race_strategy(distance=distance, target_time=target_time, strategy=strategy)
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+    if as_json:
+        print(json.dumps(plan, indent=2))
+        return 0
+
+    print(
+        f"open-garmin-coach Race Strategy — {plan['distance']} in {plan['target_time']} "
+        f"({plan['strategy']}, avg {plan['average_pace_km']} / {plan['average_pace_mi']})"
+    )
+    print("\nCheckpoint Splits:")
+    for sp in plan["splits"]:
+        print(
+            f"  {sp['checkpoint_km']:>5.1f} km   {sp['segment_pace_km']:10s}  "
+            f"({sp['segment_pace_mi']:10s})   elapsed {sp['elapsed']}"
+        )
+    if plan["fueling_cues"]:
+        print("\nFueling Timeline:")
+        for cue in plan["fueling_cues"]:
+            print(f"  {cue['elapsed_min']:>3d} min   {cue['cue']}")
+    return 0
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     """Build the CLI argument parser for open-garmin-coach."""
     parser = argparse.ArgumentParser(
@@ -1030,6 +1200,32 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Write JSON snapshot to a local file instead of stdout (never commit to git).",
     )
+
+    ics_parser = subparsers.add_parser(
+        "export-ics",
+        help="Convert a bulk training plan JSON file into an .ics file for Google/Apple Calendar.",
+    )
+    ics_parser.add_argument("file", help="Path to bulk schedule JSON file.")
+    ics_parser.add_argument("--out", default=None, help="Output .ics path (defaults to stdout).")
+    ics_parser.add_argument(
+        "--start-time",
+        default=None,
+        help="Optional HH:MM local wall-clock start time (omit for all-day events).",
+    )
+
+    pace_parser = subparsers.add_parser(
+        "pace",
+        help="Generate race-day checkpoint splits and fueling cues.",
+    )
+    pace_parser.add_argument("-d", "--distance", required=True, help="Race distance (5k, 10k, half, marathon, 50k).")
+    pace_parser.add_argument("-t", "--time", required=True, help="Goal finish time (MM:SS or H:MM:SS).")
+    pace_parser.add_argument(
+        "--strategy",
+        default="negative_split",
+        choices=["even", "negative_split", "conservative_start"],
+        help="Pacing profile (default: negative_split).",
+    )
+    pace_parser.add_argument("--json", action="store_true", dest="as_json", help="Output JSON.")
     return parser
 
 
@@ -1062,6 +1258,18 @@ def main(argv: list[str] | None = None):
 
     if args.command == "profile":
         exit_code = cli_profile(days=args.days, out_path=args.out)
+        if exit_code != 0:
+            sys.exit(exit_code)
+        return
+
+    if args.command == "export-ics":
+        exit_code = cli_export_ics(args.file, out_path=args.out, start_time=args.start_time)
+        if exit_code != 0:
+            sys.exit(exit_code)
+        return
+
+    if args.command == "pace":
+        exit_code = cli_pace(args.distance, args.time, strategy=args.strategy, as_json=args.as_json)
         if exit_code != 0:
             sys.exit(exit_code)
         return

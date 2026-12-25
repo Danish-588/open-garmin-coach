@@ -28,10 +28,13 @@ class TestMCPIntegration:
             "upload_workout",
             "update_workout",
             "calculate_training_zones",
+            "calculate_race_strategy",
             "get_athlete_profile",
             "get_training_readiness",
             "get_personal_records",
             "generate_training_block",
+            "export_block_to_ics",
+            "check_calendar_conflicts",
             "bulk_upload_and_schedule_workouts",
             "generate_workout_data_prompt"
         }
