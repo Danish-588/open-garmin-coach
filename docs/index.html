@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>open-garmin-coach — Your Garmin, coached around your life</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230066cc'/></svg>" />
-  <meta name="description" content="Open-source local Garmin Connect training app. Sign in locally, build structured workouts, explore running philosophies, and sync straight to your Forerunner." />
+  <title>Open Garmin Coach · Training built around your life</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230f5cc0'/></svg>" />
+  <meta name="description" content="Open source Garmin Connect training app. Sign in locally, build structured workouts step by step, explore running philosophies, and sync straight to your Forerunner." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body data-page="home">
   <header class="nav">
     <div class="nav-inner">
       <a class="brand" href="index.html">
         <span class="brand-mark" aria-hidden="true"></span>
-        <span>open-garmin-coach</span>
+        <span>Open Garmin Coach</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a class="nav-link active" href="index.html">Home</a>
@@ -26,40 +26,56 @@
       </nav>
       <div class="nav-actions">
         <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">◐</button>
-        <a href="#get-started" class="btn btn-primary btn-sm">Run Locally</a>
+        <a href="#get-started" class="btn btn-primary btn-sm">Launch App</a>
       </div>
     </div>
   </header>
 
-  <!-- FLUID HERO -->
+  <!-- EDITORIAL HERO -->
   <section class="hero-fluid">
-    <span class="eyebrow">Open-Source Garmin Training</span>
-    <h1>Training that fits your life.<br />Straight to your watch.</h1>
+    <span class="eyebrow">Open Source Garmin Coaching</span>
+    <h1>Training built around <em>your life.</em><br />Straight to your watch.</h1>
     <p class="lead">
-      Sign in locally to Garmin Connect, set your real schedule and preferences, build structured workouts step-by-step, and coach with AI — or without it.
+      Sign in locally to Garmin Connect, set your real schedule and preferences, build structured workouts step by step, and coach with AI or without it.
     </p>
     <div class="hero-ctas">
-      <a href="workouts.html" class="btn btn-primary">Open Workout Builder</a>
+      <a href="workouts.html" class="btn btn-primary">Open Workout Studio</a>
       <a href="learn.html" class="btn btn-secondary">Explore Philosophies &amp; Zones</a>
     </div>
   </section>
 
-  <!-- SEAMLESS BORDERLESS FORERUNNER 965 SCROLL SHOWCASE -->
+  <!-- SEAMLESS FLOATING FORERUNNER 965 SHOWCASE -->
   <section class="showcase-fluid" aria-label="Forerunner 965 live preview">
     <div class="showcase-grid">
       <div class="watch-sticky">
-        <div class="watch-stage-seamless" id="watch-stage">
-          <div class="watch-layer active" data-layer="0">
-            <img src="assets/forerunner-front.jpg" alt="Garmin Forerunner 965 front studio view" class="watch-img" />
-            <canvas id="watch-face-canvas" width="420" height="420" class="watch-canvas" aria-label="Live workout preview on Forerunner 965"></canvas>
+        <div class="watch-ambient-wrap">
+          <div class="float-pill float-tl">
+            <span>VO2max</span>
+            <strong class="mono">54.2</strong>
           </div>
-          <div class="watch-layer" data-layer="1">
-            <img src="assets/forerunner-threshold.jpg" alt="Garmin Forerunner 965 threshold workout view" class="watch-img" />
+          <div class="float-pill float-tr">
+            <span>Readiness</span>
+            <strong class="mono" style="color:var(--emerald);">85 Ready</strong>
           </div>
-          <div class="watch-layer" data-layer="2">
-            <img src="assets/forerunner-readiness.jpg" alt="Garmin Forerunner 965 training readiness view" class="watch-img" />
+          <div class="float-pill float-bl">
+            <span>Threshold</span>
+            <strong class="mono">4:35 /km</strong>
+          </div>
+
+          <div class="watch-stage-seamless" id="watch-stage">
+            <div class="watch-layer active" data-layer="0">
+              <img src="assets/forerunner-front.jpg" alt="Garmin Forerunner 965 front studio view" class="watch-img" />
+              <canvas id="watch-face-canvas" width="420" height="420" class="watch-canvas" aria-label="Live workout preview on Forerunner 965"></canvas>
+            </div>
+            <div class="watch-layer" data-layer="1">
+              <img src="assets/forerunner-threshold.jpg" alt="Garmin Forerunner 965 threshold workout view" class="watch-img" />
+            </div>
+            <div class="watch-layer" data-layer="2">
+              <img src="assets/forerunner-readiness.jpg" alt="Garmin Forerunner 965 training readiness view" class="watch-img" />
+            </div>
           </div>
         </div>
+
         <div class="stage-controls" role="group" aria-label="Watch preview angle">
           <button class="stage-pill active" data-goto="0">Live Workout</button>
           <button class="stage-pill" data-goto="1">Threshold</button>
@@ -69,49 +85,49 @@
 
       <div class="showcase-steps">
         <article class="story-step active" data-step="0">
-          <span class="step-kicker">01 · Step-by-Step Precision</span>
-          <h2>Every warm-up, rep, and recovery on your wrist.</h2>
-          <p>Build repeat blocks, pace or heart-rate ranges, and fueling cues visually — synced straight into Garmin Connect so you just press Start.</p>
+          <span class="step-kicker">01 · Precision On Your Wrist</span>
+          <h2>Every warmup, rep, and recovery ready when you press Start.</h2>
+          <p>Design repeat blocks, pace or heart rate targets, and fueling notes visually. Everything uploads straight to your Garmin Connect calendar.</p>
         </article>
 
         <article class="story-step" data-step="1">
           <span class="step-kicker">02 · Built Around Your Week</span>
-          <h2>Your life comes before the plan.</h2>
-          <p>Lock in your long-run day, easy caps, gym sessions, travel blocks, and A/B/C races. Drag any run to another day when your week shifts.</p>
+          <h2>Your real schedule always comes first.</h2>
+          <p>Lock in your long run day, easy caps, gym commitments, travel dates, and A/B/C races. Drag any workout onto another day whenever life shifts.</p>
         </article>
 
         <article class="story-step" data-step="2">
-          <span class="step-kicker">03 · Real Garmin Data, Your AI</span>
+          <span class="step-kicker">03 · Real Telemetry, Your Choice Of AI</span>
           <h2>Reads your watch. Works with or without AI.</h2>
-          <p>Pulls your VO2max, readiness, resting HR, and history locally. Paste a free Gemini key, connect Claude via MCP, or use built-in deterministic planning.</p>
+          <p>Pulls your VO2max, readiness, resting heart rate, and recent history locally. Paste a free Gemini key, connect Claude via MCP, or use built in deterministic planning.</p>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- EXPLORE THE 3 WORKSPACES -->
+  <!-- THREE WORKSPACES -->
   <section class="pathways">
     <div class="container">
       <div class="pathway-grid">
         <a class="pathway-card" href="workouts.html">
           <span class="pathway-tag">Workouts &amp; Calendar</span>
           <h3>Plan &amp; Build Visually</h3>
-          <p>Full Month &amp; Week drag-and-drop calendar, structured repeat-step workout builder, template library, and <code class="mono">.ics</code> / Garmin JSON export.</p>
-          <span class="pathway-link">Open Workouts →</span>
+          <p>Full Month and Week drag and drop calendar, structured repeat step workout builder, template shelf, and instant <code class="mono">.ics</code> or Garmin JSON export.</p>
+          <span class="pathway-link">Open Workout Studio →</span>
         </a>
 
         <a class="pathway-card" href="learn.html">
           <span class="pathway-tag">Learn &amp; Calculators</span>
           <h3>Philosophies, Zones &amp; Pacing</h3>
-          <p>Compare 7 proven running philosophies, compute Daniels-Gilbert VDOT &amp; Karvonen HR zones, and plan race-day splits and gel fueling.</p>
+          <p>Compare 7 proven running frameworks, compute Daniels Gilbert VDOT and Karvonen heart rate zones, and map race day splits with gel fueling cues.</p>
           <span class="pathway-link">Start Learning →</span>
         </a>
 
         <a class="pathway-card" href="#get-started">
           <span class="pathway-tag">Local Garmin App</span>
-          <h3>Live Two-Way Sync</h3>
-          <p>Run <code class="mono">open-garmin-coach app</code> on your machine to sign in with MFA, edit your real Garmin calendar, and chat with your AI coach.</p>
-          <span class="pathway-link">Get Started →</span>
+          <h3>Live Two Way Sync</h3>
+          <p>Launch privately on your machine with one <code class="mono">pipx</code> or <code class="mono">uvx</code> command. Sign in with MFA, edit your real Garmin calendar, and chat with your coach.</p>
+          <span class="pathway-link">Launch in 30 Seconds →</span>
         </a>
       </div>
     </div>
@@ -123,10 +139,10 @@
       <div class="editorial-grid">
         <img src="assets/runner-dawn.jpg" alt="Runner training at dawn on an open road" class="editorial-photo" loading="lazy" />
         <div style="display:flex;flex-direction:column;gap:14px;">
-          <span class="eyebrow" style="margin:0;">Athlete-First Design</span>
-          <h2 style="font-size:32px;">No rigid spreadsheets.<br />No cloud lock-in.</h2>
+          <span class="eyebrow" style="margin:0;align-self:flex-start;">Built For Real Runners</span>
+          <h2 class="serif" style="font-size:44px;line-height:1.05;">No rigid templates.<br />No subscription lock in.</h2>
           <p class="muted">
-            Most training apps force you into fixed 12-week templates or lock your workouts behind subscriptions. open-garmin-coach is open source, runs privately on your computer, and adapts to any race timeline — from 3 weeks to 26.
+            Most training platforms force you into fixed 12 week plans or lock your own watch data behind paywalls. Open Garmin Coach is free, open source, runs privately on your computer, and adapts to any timeline from 1 week to 26.
           </p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
             <a href="learn.html#philosophies" class="btn btn-secondary btn-sm">Compare 7 Philosophies</a>
@@ -137,29 +153,34 @@
     </div>
   </section>
 
-  <!-- RUN LOCALLY -->
-  <section id="get-started" style="padding-bottom:84px;">
+  <!-- LAUNCH WITH PIPX / UVX -->
+  <section id="get-started" style="padding-bottom:92px;">
     <div class="container">
       <div class="start-card">
         <div>
-          <h2 style="font-size:28px;margin-bottom:10px;">Connect your Garmin in 60 seconds</h2>
+          <span class="eyebrow" style="margin-bottom:12px;">Zero Setup</span>
+          <h2 class="serif" style="font-size:38px;margin-bottom:10px;">Run instantly with pipx or uvx</h2>
           <p class="muted">
-            Runs locally on <code class="mono">127.0.0.1</code> so your Garmin credentials and optional AI key never leave your computer.
+            No virtual environments to manage. Runs locally on <code class="mono">127.0.0.1</code> so your Garmin credentials and optional AI key never leave your device.
           </p>
           <div class="pill-row">
             <span class="info-pill">Direct Garmin MFA</span>
-            <span class="info-pill">Free Gemini / Claude / No-AI</span>
+            <span class="info-pill">Free Gemini / Claude / No AI</span>
             <span class="info-pill">MIT Open Source</span>
           </div>
         </div>
         <div>
           <div class="code-box">
-            <pre id="install-cmd" class="mono">pip install git+https://github.com/Danish-588/open-garmin-coach.git
+            <pre id="install-cmd" class="mono"># Instant zero install run with uvx
+uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach app
+
+# Or install globally once with pipx
+pipx install git+https://github.com/Danish-588/open-garmin-coach.git
 open-garmin-coach app</pre>
             <button id="copy-install-btn" class="btn btn-secondary btn-sm">Copy</button>
           </div>
           <p class="muted" style="font-size:13px;margin-top:10px;">
-            Want to test locally without signing in first? Run <code class="mono">open-garmin-coach app --demo</code>.
+            Explore offline with sample data first: <code class="mono">open-garmin-coach app --demo</code>. Desktop installers are on the roadmap.
           </p>
         </div>
       </div>
@@ -168,7 +189,7 @@ open-garmin-coach app</pre>
 
   <footer class="footer">
     <div class="footer-inner">
-      <span>open-garmin-coach · Community fork of <a href="https://github.com/st3v/garmin-workouts-mcp" target="_blank" rel="noopener">st3v/garmin-workouts-mcp</a> (MIT)</span>
+      <span>Open Garmin Coach · Community fork of <a href="https://github.com/st3v/garmin-workouts-mcp" target="_blank" rel="noopener">st3v/garmin-workouts-mcp</a> (MIT)</span>
       <div class="footer-links">
         <a href="workouts.html">Workouts</a>
         <a href="learn.html">Learn</a>
@@ -178,6 +199,6 @@ open-garmin-coach app</pre>
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Workouts &amp; Calendar — open-garmin-coach</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230066cc'/></svg>" />
+  <title>Workouts &amp; Calendar · Open Garmin Coach</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230f5cc0'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body data-page="workouts">
   <header class="nav">
     <div class="nav-inner">
       <a class="brand" href="index.html">
         <span class="brand-mark" aria-hidden="true"></span>
-        <span>open-garmin-coach</span>
+        <span>Open Garmin Coach</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a class="nav-link" href="index.html">Home</a>
@@ -25,7 +25,7 @@
       </nav>
       <div class="nav-actions">
         <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">◐</button>
-        <a href="index.html#get-started" class="btn btn-primary btn-sm">Run Locally</a>
+        <a href="index.html#get-started" class="btn btn-primary btn-sm">Launch App</a>
       </div>
     </div>
   </header>
@@ -34,7 +34,7 @@
     <section class="page-head">
       <div>
         <h1>Workouts &amp; Training Calendar</h1>
-        <p class="muted">Drag templates onto any day, build structured repeat workouts step-by-step, and export to Garmin or <code class="mono">.ics</code>.</p>
+        <p class="muted">Drag templates onto any day, build structured repeat workouts step by step, and export to Garmin or <code class="mono">.ics</code>.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <div class="segmented" role="group" aria-label="Units">
@@ -61,7 +61,7 @@
         <input id="w-time" type="text" value="1:42:00" placeholder="1:42:00" />
       </label>
       <label class="field">
-        <span>Long Run Day · Runs/wk</span>
+        <span>Long Run Day · Runs / wk</span>
         <div style="display:flex;gap:6px;">
           <select id="w-long-day" aria-label="Long run day">
             <option value="6" selected>Sun</option>
@@ -93,9 +93,8 @@
       <div id="w-template-shelf" style="display:flex;gap:8px;"></div>
     </section>
 
-    <!-- SPLIT WORKSPACE: FULL CALENDAR + VISUAL STEP BUILDER -->
+    <!-- SPLIT WORKSPACE -->
     <section class="workouts-layout">
-      <!-- LEFT: MONTH / WEEK CALENDAR -->
       <div class="panel-card">
         <div class="cal-toolbar">
           <div style="display:flex;align-items:center;gap:10px;">
@@ -119,7 +118,6 @@
         <div id="w-cal-grid" class="cal-grid"></div>
       </div>
 
-      <!-- RIGHT: STRUCTURED STEP-BY-STEP WORKOUT BUILDER -->
       <aside class="panel-card" aria-label="Structured workout builder">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <div>
@@ -134,7 +132,7 @@
 
         <div id="b-timeline" class="step-timeline" aria-label="Workout intensity profile"></div>
 
-        <div style="display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:8px;">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 136px;gap:8px;">
           <label class="field">
             <span>Workout Title</span>
             <input id="b-name" type="text" placeholder="e.g. Threshold Cruise 4x6m" />
@@ -152,7 +150,7 @@
               <option value="running">Running</option>
               <option value="cycling">Cycling</option>
               <option value="swimming">Swimming</option>
-              <option value="cardio">Cross-Train</option>
+              <option value="cardio">Cross Train</option>
               <option value="strength">Strength</option>
             </select>
           </label>
@@ -163,7 +161,7 @@
         </div>
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:12px;font-weight:600;color:var(--muted);">STRUCTURED STEPS</span>
+          <span style="font-size:12px;font-weight:700;color:var(--muted);letter-spacing:0.04em;">STRUCTURED STEPS</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button id="b-add-step" class="btn btn-secondary btn-xs">+ Step</button>
             <button id="b-add-repeat" class="btn btn-secondary btn-xs">+ Repeat Block</button>
@@ -188,7 +186,7 @@
 
   <footer class="footer">
     <div class="footer-inner">
-      <span>Sync this live with your real Garmin account via <code class="mono">open-garmin-coach app</code></span>
+      <span>Sync live with your Garmin account via <code class="mono">open-garmin-coach app</code></span>
       <div class="footer-links">
         <a href="index.html">Home</a>
         <a href="learn.html">Learn &amp; Philosophies</a>
@@ -198,6 +196,6 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="app.js"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

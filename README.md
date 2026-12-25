@@ -43,14 +43,18 @@ flowchart LR
 
 ## Quickstart
 
-### 1. Install & Launch the Local App
+### 1. Launch Instantly with `uvx` or `pipx` (No Virtualenv Needed)
 
 ```bash
-pip install git+https://github.com/Danish-588/open-garmin-coach.git
+# Instant zero-install run via uvx
+uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach app
+
+# Or install globally once via pipx
+pipx install git+https://github.com/Danish-588/open-garmin-coach.git
 open-garmin-coach app
 ```
 
-Your browser opens to `http://127.0.0.1:8765` where you can sign into Garmin Connect (with MFA) or click **Try Demo Calendar** to explore offline first (`open-garmin-coach app --demo`).
+Your browser opens to `http://127.0.0.1:8765` where you can sign into Garmin Connect (with MFA) or click **Try Demo Calendar** to explore offline first (`open-garmin-coach app --demo`). Standalone Windows/macOS desktop packaging is tracked on the roadmap.
 
 ### 2. Optional: Connect Claude Desktop / Antigravity via MCP
 
