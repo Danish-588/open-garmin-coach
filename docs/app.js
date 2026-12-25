@@ -572,53 +572,88 @@
       const sample = buildTemplates(zones)[1]; // Threshold Cruise 4x6m
       drawWatchFace($("watch-face-canvas"), sample, zones);
 
-      let manualLockUntil = 0;
-      const setLayer = (idx) => {
-        document.querySelectorAll(".watch-layer").forEach((el) => el.classList.toggle("active", Number(el.dataset.layer) === idx));
-        document.querySelectorAll(".stage-pill").forEach((el) => el.classList.toggle("active", Number(el.dataset.goto) === idx));
-        document.querySelectorAll(".story-step").forEach((el) => el.classList.toggle("active", Number(el.dataset.step) === idx));
+      const layers = Array.from(document.querySelectorAll(".watch-layer"));
+      const pills = Array.from(document.querySelectorAll(".stage-pill"));
+      const steps = Array.from(document.querySelectorAll(".story-step"));
+      const stage = $("watch-stage");
+      const showcase = document.querySelector(".showcase-fluid");
+      const fillBar = $("watch-scroll-fill");
+      const floatTl = document.querySelector(".float-tl");
+      const floatTr = document.querySelector(".float-tr");
+      const floatBl = document.querySelector(".float-bl");
+      const maxIdx = Math.max(1, layers.length - 1);
+
+      const renderScrub = (progress) => {
+        const p = Math.max(0, Math.min(1, progress));
+        const pos = p * maxIdx;
+        const lo = Math.floor(pos);
+        const hi = Math.min(maxIdx, lo + 1);
+        const frac = pos - lo;
+        const nearest = Math.round(pos);
+
+        layers.forEach((el, i) => {
+          let op = 0;
+          if (i === lo && i === hi) op = 1;
+          else if (i === lo) op = 1 - frac;
+          else if (i === hi) op = frac;
+          el.style.opacity = op.toFixed(3);
+          el.style.transform = `scale(${(1.035 - op * 0.035).toFixed(4)})`;
+          el.classList.toggle("active", i === nearest);
+        });
+
+        pills.forEach((el) => el.classList.toggle("active", Number(el.dataset.goto) === nearest));
+        steps.forEach((el) => el.classList.toggle("active", Number(el.dataset.step) === nearest));
+        if (fillBar) fillBar.style.width = `${(p * 100).toFixed(1)}%`;
+
+        if (stage) {
+          const rotY = Math.sin(p * Math.PI * 2) * 11;
+          const rotX = Math.cos(p * Math.PI * 1.5) * 4.5;
+          const floatY = Math.sin(p * Math.PI * 3) * -10;
+          const zoom = 1 + Math.sin(p * Math.PI) * 0.035;
+          stage.style.transform = `perspective(1100px) translate3d(0, ${floatY.toFixed(1)}px, 0) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) scale(${zoom.toFixed(4)})`;
+        }
+        if (floatTl) floatTl.style.transform = `translate3d(0, ${(Math.sin(p * Math.PI * 2) * -14).toFixed(1)}px, 0)`;
+        if (floatTr) floatTr.style.transform = `translate3d(0, ${(Math.cos(p * Math.PI * 2) * 14).toFixed(1)}px, 0)`;
+        if (floatBl) floatBl.style.transform = `translate3d(0, ${(Math.sin(p * Math.PI * 2 + 1.2) * 12).toFixed(1)}px, 0)`;
       };
 
-      document.querySelectorAll(".stage-pill").forEach((btn) => {
+      const updateFromScroll = () => {
+        if (!showcase) return;
+        const rect = showcase.getBoundingClientRect();
+        const totalScrollable = Math.max(1, showcase.offsetHeight - window.innerHeight * 0.78);
+        const scrolled = -rect.top + window.innerHeight * 0.14;
+        renderScrub(scrolled / totalScrollable);
+      };
+
+      let ticking = false;
+      window.addEventListener(
+        "scroll",
+        () => {
+          if (ticking) return;
+          ticking = true;
+          requestAnimationFrame(() => {
+            updateFromScroll();
+            ticking = false;
+          });
+        },
+        { passive: true }
+      );
+      window.addEventListener("resize", updateFromScroll, { passive: true });
+
+      pills.forEach((btn) => {
         btn.addEventListener("click", () => {
-          manualLockUntil = Date.now() + 1800;
-          setLayer(Number(btn.dataset.goto));
+          const idx = Number(btn.dataset.goto);
+          const targetStep = steps[idx];
+          if (targetStep) {
+            targetStep.scrollIntoView({ behavior: "smooth", block: "center" });
+          } else {
+            renderScrub(idx / maxIdx);
+          }
         });
       });
 
-      const steps = document.querySelectorAll(".story-step");
-      if ("IntersectionObserver" in window && steps.length) {
-        const io = new IntersectionObserver(
-          (entries) => {
-            if (Date.now() < manualLockUntil) return;
-            for (const entry of entries) {
-              if (entry.isIntersecting) setLayer(Number(entry.target.dataset.step));
-            }
-          },
-          { rootMargin: "-36% 0px -36% 0px", threshold: 0.1 }
-        );
-        steps.forEach((s) => io.observe(s));
-      }
-
-      // Subtle fluid parallax on the borderless watch stage while scrolling
-      const stage = $("watch-stage");
-      if (stage) {
-        let ticking = false;
-        window.addEventListener(
-          "scroll",
-          () => {
-            if (ticking) return;
-            ticking = true;
-            requestAnimationFrame(() => {
-              const rect = stage.getBoundingClientRect();
-              const progress = Math.max(-1, Math.min(1, (rect.top - 120) / 500));
-              stage.style.transform = `translate3d(0, ${progress * -14}px, 0) scale(${1 - Math.abs(progress) * 0.025})`;
-              ticking = false;
-            });
-          },
-          { passive: true }
-        );
-      }
+      renderScrub(0);
+      updateFromScroll();
 
       const copyBtn = $("copy-install-btn");
       if (copyBtn) {
@@ -750,8 +785,9 @@
             const garminChips = (garminByDate[iso] || [])
               .map((g) => {
                 const meta = g.distanceKm ? `${g.distanceKm}k` : g.durationSecs ? `${Math.round(g.durationSecs / 60)}m` : "Garmin";
-                return `<div class="cal-chip garmin-done" title="Synced from Garmin Connect: ${esc(g.title)}">
-                  <span class="cal-chip-title">✓ ${esc(g.title)}</span>
+                const gAttr = g.workoutId ? ` data-gwid="${esc(g.workoutId)}" data-gdate="${esc(g.date)}" data-gtitle="${esc(g.title)}"` : "";
+                return `<div class="cal-chip garmin-done"${gAttr} title="${g.workoutId ? "Click to load & edit this Garmin workout" : `Synced from Garmin Connect: ${esc(g.title)}`}">
+                  <span class="cal-chip-title">${g.workoutId ? "✎ " : "✓ "}${esc(g.title)}</span>
                   <span class="cal-chip-meta mono">${esc(meta)}</span>
                 </div>`;
               })
@@ -776,7 +812,32 @@
           })
           .join("");
 
-        grid.querySelectorAll(".cal-chip").forEach((chip) => {
+        grid.querySelectorAll(".cal-chip[data-gwid]").forEach((chip) => {
+          chip.addEventListener("click", async (ev) => {
+            ev.stopPropagation();
+            const gwid = chip.dataset.gwid;
+            if (!gwid) return;
+            showToast(`Loading ${chip.dataset.gtitle || "Garmin workout"}…`);
+            try {
+              const data = await garminAuthedFetch(`/api/garmin/workout/${encodeURIComponent(gwid)}`);
+              if (data?.workout) {
+                st.selectedId = null;
+                st.draft = {
+                  id: `garmin-edit-${gwid}`,
+                  date: chip.dataset.gdate || isoDate(new Date()),
+                  workout: data.workout,
+                };
+                renderCalendar();
+                renderBuilder();
+                showToast("Loaded Garmin workout into builder — edit & Send to Watch ✓");
+              }
+            } catch (err) {
+              showToast(err.message || "Could not load Garmin workout");
+            }
+          });
+        });
+
+        grid.querySelectorAll(".cal-chip[data-eid]").forEach((chip) => {
           chip.addEventListener("click", (ev) => {
             ev.stopPropagation();
             const entry = st.entries.find((e) => e.id === chip.dataset.eid);
@@ -996,6 +1057,7 @@
         $("b-heading").textContent = st.selectedId ? "Edit Workout" : "New Workout";
         $("b-duration-badge").textContent = `~${mins} min · ${(w.steps || []).length} blocks`;
         $("b-delete-btn").classList.toggle("hidden", !st.selectedId);
+        if ($("b-dup-btn")) $("b-dup-btn").classList.toggle("hidden", !st.draft);
 
         $("b-name").value = w.name || "";
         $("b-date").value = st.draft.date || isoDate(new Date());
@@ -1057,12 +1119,12 @@
 
           return `<div class="step-item st-${esc(step.stepType || "interval")}${focusedCls}" ${topCardAttr}>
             <div class="step-row-top">
-              <select class="step-type" ${pathAttr} style="width:auto;padding:4px 26px 4px 9px;font-size:12px;font-weight:600;">
+              <select class="step-type" ${pathAttr} aria-label="Step type">
                 ${["warmup", "interval", "recovery", "rest", "cooldown"]
                   .map((t) => `<option value="${t}"${t === step.stepType ? " selected" : ""}>${t.charAt(0).toUpperCase() + t.slice(1)}</option>`)
                   .join("")}
               </select>
-              <input type="text" class="step-name" ${pathAttr} value="${esc(step.stepName || "")}" placeholder="Step title" style="flex:1;padding:5px 9px;font-size:12.5px;" />
+              <input type="text" class="step-name" ${pathAttr} value="${esc(step.stepName || "")}" placeholder="Step title" style="flex:1;" />
               <div class="step-tools">
                 ${topControls}
                 <button type="button" class="step-icon-btn step-rm" ${pathAttr} title="Remove">✕</button>
@@ -1075,13 +1137,13 @@
                 <input type="number" step="0.5" min="0.1" class="step-val mono" ${pathAttr} value="${durVal}" />
                 <button type="button" class="val-inc" ${pathAttr} aria-label="Increase">+</button>
               </div>
-              <select class="step-unit" ${pathAttr} style="width:auto;padding:5px 26px 5px 9px;font-size:12px;">
+              <select class="step-unit" ${pathAttr} aria-label="Step unit">
                 <option value="min"${endType === "time" ? " selected" : ""}>min</option>
                 <option value="km"${endType === "distance" && step.distanceUnit === "km" ? " selected" : ""}>km</option>
                 <option value="m"${endType === "distance" && step.distanceUnit === "m" ? " selected" : ""}>m</option>
                 <option value="mile"${endType === "distance" && step.distanceUnit === "mile" ? " selected" : ""}>mi</option>
               </select>
-              <span class="mono muted" style="font-size:11.5px;margin-left:auto;">${esc(paceHint)}</span>
+              <span class="step-pace-pill mono">${esc(paceHint)}</span>
             </div>
 
             <div class="zone-chips" role="group" aria-label="Target zone preset">
@@ -1330,6 +1392,50 @@
       });
 
       $("b-new-btn").addEventListener("click", () => createNewDraft());
+
+      $("b-dup-btn")?.addEventListener("click", () => {
+        if (!st.draft) return;
+        const copy = JSON.parse(JSON.stringify(st.draft));
+        copy.id = `w-${Date.now()}`;
+        const d = new Date(`${copy.date || isoDate(new Date())}T12:00:00`);
+        d.setDate(d.getDate() + 1);
+        copy.date = isoDate(d);
+        copy.workout.name = `${copy.workout.name} (Copy)`;
+        st.selectedId = null;
+        st.draft = copy;
+        renderCalendar();
+        renderBuilder();
+        showToast(`Duplicated to ${copy.date} — click Save to keep`);
+      });
+
+      document.querySelectorAll("[data-shift-days]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const delta = Number(btn.dataset.shiftDays) || 0;
+          if (!delta || !st.entries.length) return;
+          for (const e of st.entries) {
+            const d = new Date(`${e.date}T12:00:00`);
+            d.setDate(d.getDate() + delta);
+            e.date = isoDate(d);
+          }
+          if (st.draft?.date) {
+            const dd = new Date(`${st.draft.date}T12:00:00`);
+            dd.setDate(dd.getDate() + delta);
+            st.draft.date = isoDate(dd);
+          }
+          renderCalendar();
+          renderBuilder();
+          if (window.OGCFirebase?.auth?.currentUser) {
+            try {
+              await Promise.all(st.entries.map((e) => window.OGCFirebase.saveWorkout(e)));
+              showToast(`Shifted ${st.entries.length} workouts by ${delta > 0 ? `+${delta}` : delta}d ✓`);
+            } catch (err) {
+              handleAuthUiError(err);
+            }
+          } else {
+            showToast(`Shifted ${st.entries.length} workouts by ${delta > 0 ? `+${delta}` : delta}d`);
+          }
+        });
+      });
 
       // One-click Step Palette
       document.querySelectorAll("[data-add-preset]").forEach((btn) => {

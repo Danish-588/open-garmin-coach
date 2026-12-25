@@ -529,6 +529,68 @@ function buildGarminWorkoutPayload(workout) {
   };
 }
 
+function parseGarminStep(dto) {
+  if (!dto) return null;
+  const stKey = dto.stepType?.stepTypeKey || "interval";
+  if (dto.type === "RepeatGroupDTO" || stKey === "repeat") {
+    return {
+      stepName: `${dto.numberOfIterations || 2}x Repeat`,
+      stepType: "repeat",
+      numberOfIterations: Math.max(1, Number(dto.numberOfIterations) || 2),
+      steps: (dto.workoutSteps || []).map(parseGarminStep).filter(Boolean),
+    };
+  }
+  const endKey = dto.endCondition?.conditionTypeKey || "time";
+  const step = {
+    stepName: dto.description || stKey.charAt(0).toUpperCase() + stKey.slice(1),
+    stepDescription: dto.description || "",
+    stepType: STEP_TYPE_MAP[stKey] ? stKey : "interval",
+    target: { type: "no target", value: null, unit: null },
+  };
+  if (endKey === "distance" && Number(dto.endConditionValue) > 0) {
+    const meters = Number(dto.endConditionValue);
+    step.endConditionType = "distance";
+    if (meters >= 1000 && meters % 100 === 0) {
+      step.stepDistance = Math.round((meters / 1000) * 100) / 100;
+      step.distanceUnit = "km";
+    } else {
+      step.stepDistance = Math.round(meters);
+      step.distanceUnit = "m";
+    }
+  } else {
+    step.endConditionType = "time";
+    step.stepDuration = Math.max(30, Math.round(Number(dto.endConditionValue) || 300));
+  }
+
+  const tKey = dto.targetType?.workoutTargetTypeKey || "no.target";
+  if (tKey === "pace.zone" && dto.targetValueOne > 0 && dto.targetValueTwo > 0) {
+    const p1 = Math.round((1000 / (Number(dto.targetValueTwo) * 60)) * 100) / 100;
+    const p2 = Math.round((1000 / (Number(dto.targetValueOne) * 60)) * 100) / 100;
+    step.target = { type: "pace", value: [Math.min(p1, p2), Math.max(p1, p2)], unit: "min_per_km" };
+  } else if (tKey === "heart.rate.zone" && dto.targetValueOne > 0 && dto.targetValueTwo > 0) {
+    step.target = {
+      type: "heart rate",
+      value: [Math.round(Number(dto.targetValueOne)), Math.round(Number(dto.targetValueTwo))],
+      unit: "bpm",
+    };
+  }
+  return step;
+}
+
+async function fetchGarminWorkout(session, workoutId) {
+  const safeId = String(workoutId || "").replace(/[^0-9]/g, "");
+  if (!safeId) throw new Error("Invalid Garmin workout ID.");
+  const data = await garminApi(session, `/workout-service/workout/${safeId}`);
+  const sportKey = data?.sportType?.sportTypeKey || "running";
+  const rawSteps = data?.workoutSegments?.[0]?.workoutSteps || [];
+  return {
+    name: data?.workoutName || "Garmin Workout",
+    description: data?.description || "",
+    type: SPORT_MAP[sportKey] ? sportKey : "running",
+    steps: rawSteps.map(parseGarminStep).filter(Boolean),
+  };
+}
+
 async function pushAndScheduleWorkout(session, workout, dateIso) {
   const payload = buildGarminWorkoutPayload(workout);
   const created = await garminApi(session, "/workout-service/workout", {
@@ -552,6 +614,7 @@ module.exports = {
   importGarthToken,
   fetchGarminProfile,
   fetchGarminCalendar,
+  fetchGarminWorkout,
   pushAndScheduleWorkout,
   buildGarminWorkoutPayload,
 };

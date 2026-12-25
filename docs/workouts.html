@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -120,8 +120,14 @@
             <button id="w-cal-today" class="btn btn-ghost btn-sm">Today</button>
             <button id="w-cal-next" class="icon-btn" aria-label="Next">›</button>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span id="w-cal-summary" class="mono muted" style="font-size:12px;"></span>
+            <div class="plan-shift-bar" title="Shift all planned workouts on your calendar">
+              <span class="muted" style="padding:0 4px;">Shift</span>
+              <button type="button" data-shift-days="-1">-1d</button>
+              <button type="button" data-shift-days="1">+1d</button>
+              <button type="button" data-shift-days="7">+1w</button>
+            </div>
             <div class="segmented" role="group" aria-label="Calendar view">
               <button id="w-mode-month" class="seg-btn active">Month</button>
               <button id="w-mode-week" class="seg-btn">Week</button>
@@ -149,6 +155,7 @@
           </div>
           <div style="display:flex;gap:6px;flex-shrink:0;">
             <button id="b-new-btn" class="btn btn-secondary btn-xs">+ New</button>
+            <button id="b-dup-btn" class="btn btn-secondary btn-xs hidden" title="Duplicate this workout to edit a copy">Copy</button>
             <button id="b-delete-btn" class="btn btn-danger btn-xs hidden">Remove</button>
           </div>
         </div>
@@ -369,7 +376,7 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=15"></script>
-  <script defer src="app.js?v=15"></script>
+  <script type="module" src="firebase-client.js?v=16"></script>
+  <script defer src="app.js?v=16"></script>
 </body>
 </html>

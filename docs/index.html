@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body data-page="home">
   <header class="nav">
@@ -92,13 +92,18 @@
           </div>
         </div>
 
-        <div class="stage-controls" role="group" aria-label="Watch angle selector">
-          <button class="stage-pill active" data-goto="0">Live</button>
-          <button class="stage-pill" data-goto="1">Threshold</button>
-          <button class="stage-pill" data-goto="2">VO2max</button>
-          <button class="stage-pill" data-goto="3">Readiness</button>
-          <button class="stage-pill" data-goto="4">Profile</button>
-          <button class="stage-pill" data-goto="5">Detail</button>
+        <div class="stage-controls-wrap">
+          <div class="watch-scroll-track" aria-hidden="true">
+            <div class="watch-scroll-fill" id="watch-scroll-fill"></div>
+          </div>
+          <div class="stage-controls" role="group" aria-label="Watch angle selector">
+            <button class="stage-pill active" data-goto="0">Live</button>
+            <button class="stage-pill" data-goto="1">Threshold</button>
+            <button class="stage-pill" data-goto="2">VO2max</button>
+            <button class="stage-pill" data-goto="3">Readiness</button>
+            <button class="stage-pill" data-goto="4">Profile</button>
+            <button class="stage-pill" data-goto="5">Detail</button>
+          </div>
         </div>
       </div>
 
@@ -202,7 +207,7 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=15"></script>
-  <script defer src="app.js?v=15"></script>
+  <script type="module" src="firebase-client.js?v=16"></script>
+  <script defer src="app.js?v=16"></script>
 </body>
 </html>
