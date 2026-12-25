@@ -14,51 +14,60 @@
 <br />
 
 <a href="https://danish-588.github.io/open-garmin-coach/">
-  <img src="docs/assets/forerunner-965.jpg" alt="Garmin Forerunner 965 displaying a structured threshold workout step" width="520" />
+  <img src="docs/assets/forerunner-threshold.jpg" alt="Garmin Forerunner 965 displaying a structured threshold workout" width="520" />
 </a>
 
 </div>
 
 ---
 
-`open-garmin-coach` connects AI assistants like **Antigravity** and **Claude** directly to **Garmin Connect** via the Model Context Protocol (MCP). Instead of manually clicking through 20 workout steps in Garmin Connect—or getting forced into a rigid template—you can pull your real VO2max, heart rate, and recent training history, plan multi-week blocks around the days you can actually run, and sync everything straight to your watch and calendar.
+`open-garmin-coach` is a **local Garmin Connect training app & MCP server**. Sign in privately on your own computer, view and drag-and-drop your real Garmin calendar, set your real-life preferences (long-run day, easy caps, fixed commitments, travel, A/B/C races), and coach with a free Gemini/Claude/OpenAI key, via MCP, or in built-in no-AI mode.
 
 ### What You Can Do
 
-- **Plan visually in the browser:** Drag and drop workouts across a 7-day board, set per-day time caps and blackout dates, preview VDOT/HR zones & race splits, and export `.json` or `.ics` in the [**Interactive Studio**](https://danish-588.github.io/open-garmin-coach/).
-- **Coach with your real Garmin data:** Pull your VO2max, resting/max HR, HRV/readiness, PRs, and 28-day activity history so workouts match your actual fitness.
-- **Sync full training blocks safely:** Check existing Garmin calendar conflicts, validate payloads locally, and bulk-upload & schedule multi-week blocks with built-in rate-limit pacing.
-- **Keep your calendar & race day aligned:** Export workouts to Google/Apple Calendar (`.ics`) and compute negative-split race checkpoints with gel fueling cues.
+- **Run the Local App (`open-garmin-coach app`):** Sign into Garmin Connect locally (with 2-step MFA), inspect your real VO2max, readiness, completed runs, and scheduled workouts in a Month/Week calendar, drag-and-drop to reschedule, and edit workouts inline.
+- **First-Class Athlete Preferences:** Set your long-run day & duration cap, easy-run pace/HR cap, recurring commitments (gym, sports), travel/blackout dates, and A/B/C race priorities—respected everywhere by the planner, the in-app coach, and MCP.
+- **3 Coaching Modes:** Chat with an in-app AI coach (paste a free Gemini, Claude, or OpenAI key stored locally at `0600`), connect **Claude Desktop / Antigravity** via MCP, or use built-in deterministic no-AI planning.
+- **Preview First, Sync Safely:** Every AI or planner suggestion is validated via `make_payload()` and shown as a clear diff before syncing to Garmin.
 
 ```mermaid
 flowchart LR
-    A["Your Schedule + Garmin Profile"] --> B["Antigravity / Claude"]
-    B -->|"zones · conflict check · bulk upload"| C["open-garmin-coach MCP"]
-    C -->|"Garmin Connect API"| D["Garmin Calendar & Watch"]
-    C -->|"export-ics"| E["Google / Apple Calendar"]
+    A["Your Preferences & Garmin Profile"] --> B["open-garmin-coach app (127.0.0.1)"]
+    B <-->|"Live Calendar, Workouts & Telemetry"| C["Garmin Connect & Watch"]
+    B <-->|"Optional AI Key (Gemini / Claude / OpenAI)"| D["In-App Coach"]
+    A --> E["Claude / Antigravity via MCP"]
+    E --> C
 ```
 
 ---
 
 ## Quickstart
 
-### 1. Install
+### 1. Install & Launch the Local App
 
 ```bash
-git clone https://github.com/Danish-588/open-garmin-coach.git
-cd open-garmin-coach
-python -m venv .venv && source .venv/bin/activate
-pip install -e .
+pip install git+https://github.com/Danish-588/open-garmin-coach.git
+open-garmin-coach app
 ```
 
-*(Installs `open-garmin-coach`, plus `garmin-workouts-mcp` as a backwards-compatible alias.)*
+Your browser opens to `http://127.0.0.1:8765` where you can sign into Garmin Connect (with MFA) or click **Try Demo Calendar** to explore offline first (`open-garmin-coach app --demo`).
 
-### 2. Log In to Garmin Connect
+### 2. Optional: Connect Claude Desktop / Antigravity via MCP
 
-Run the interactive login in your own terminal—your password is read silently via `getpass` and supports Garmin MFA:
+If you prefer coaching from your MCP client, log in once in your terminal and add the server:
 
 ```bash
 open-garmin-coach login
+```
+
+```json
+{
+  "mcpServers": {
+    "open-garmin-coach": {
+      "command": "open-garmin-coach"
+    }
+  }
+}
 ```
 
 <details>
@@ -73,22 +82,6 @@ open-garmin-coach login --export-token
 When `GARTH_TOKEN` is set in the environment, `open-garmin-coach` loads your session directly in memory without writing to `~/.garth`.
 
 </details>
-
-### 3. Add to Your MCP Client
-
-Add this to your Antigravity / Claude Desktop MCP config:
-
-```json
-{
-  "mcpServers": {
-    "open-garmin-coach": {
-      "command": "open-garmin-coach"
-    }
-  }
-}
-```
-
-*(For cloud/headless setups, add `"env": { "GARTH_TOKEN": "<your-secret>" }`.)*
 
 ---
 
@@ -183,12 +176,12 @@ open-garmin-coach profile --days 28 --out my-profile.json
 
 ---
 
-## MCP Tools (21 Total)
+## MCP Tools (23 Total)
 
 | Category | Tools | What They Do |
 | :--- | :--- | :--- |
-| **Athlete & Readiness** | `get_athlete_profile`, `get_training_readiness`, `get_personal_records` | Pull VO2max, resting/max HR, HRV, training status, PRs, and rolling N-day history |
-| **Pacing & Planning** | `calculate_training_zones`, `calculate_race_strategy`, `generate_training_block` | Compute Daniels-Gilbert VDOT & HR zones, race splits/fueling, and 1–16 week schedule-aware blocks |
+| **Athlete & Preferences** | `get_athlete_profile`, `get_training_readiness`, `get_personal_records`, `get_preferences`, `set_preferences` | Pull VO2max, resting/max HR, HRV, PRs, 28-day history, and read/write saved athlete training preferences |
+| **Pacing & Planning** | `calculate_training_zones`, `calculate_race_strategy`, `generate_training_block` | Compute Daniels-Gilbert VDOT & HR zones, race splits/fueling, and schedule-aware multi-week blocks |
 | **Upload & Scheduling** | `upload_workout`, `update_workout`, `schedule_workout`, `unschedule_workout`, `bulk_upload_and_schedule_workouts` | Create, edit, schedule, unschedule, or rate-limited bulk-upload workouts with descriptions & repeats |
 | **Calendar & Export** | `get_calendar`, `check_calendar_conflicts`, `export_block_to_ics` | Read Garmin calendar, catch date conflicts before bulk upload, and export RFC 5545 `.ics` files |
 | **Library & Activities** | `list_workouts`, `get_workout`, `delete_workout`, `list_activities`, `get_activity`, `get_activity_weather`, `generate_workout_data_prompt` | Manage saved workouts, inspect completed runs & weather, or generate schema prompts |
@@ -197,12 +190,12 @@ open-garmin-coach profile --days 28 --out my-profile.json
 
 ## Security & Privacy
 
-`open-garmin-coach` is built so you **never** have to paste your Garmin password into an AI chat or commit personal data to git:
+`open-garmin-coach` is built so you **never** have to paste your Garmin password into an AI chat or send credentials to a third-party server:
 
-- **Safe local auth:** `open-garmin-coach login` reads your password silently via `getpass` and saves only OAuth session tokens locally in `~/.garth` (or `GARTH_HOME`).
+- **Localhost-only web app:** `open-garmin-coach app` binds strictly to `127.0.0.1`, enforces per-session CSRF tokens on all write requests, and never logs passwords or MFA codes.
+- **Safe local auth:** Sign in via the local app or `open-garmin-coach login` (silent `getpass` + MFA). OAuth tokens are saved locally in `~/.garth` (or `GARTH_HOME`), and optional AI keys are saved locally in `~/.open-garmin-coach/ai_config.json` with `0600` file permissions.
 - **In-memory cloud auth:** When `GARTH_TOKEN` is set, the session is loaded strictly in memory (`garth.client.loads`) without writing token files to disk.
-- **Browser-local studio:** Imported `my-profile.json` snapshots stay in your browser (`localStorage`) and are never uploaded to any third-party server.
-- **Keep secrets private:** Treat `~/.garth/`, `GARTH_TOKEN`, and exported `my-profile.json` files like passwords—never commit them to git or paste them into GitHub issues.
+- **Keep secrets private:** Treat `~/.garth/`, `~/.open-garmin-coach/ai_config.json`, and `GARTH_TOKEN` like passwords—never commit them to git or paste them into GitHub issues.
 - **Reporting a vulnerability:** Please do **not** open a public issue with exploit details or sensitive logs. Report security issues privately via [**GitHub Security Advisories**](https://github.com/Danish-588/open-garmin-coach/security/advisories) with a minimal reproduction using dummy data.
 
 > **Disclaimer & Auth Note:** This is an unofficial open-source project and is not affiliated with or endorsed by Garmin Ltd. It currently pins `garth==0.6.3` to avoid HTTP 429 login issues in `garth` 0.8.0; replacing the unmaintained `garth` backend is tracked in [Issues](https://github.com/Danish-588/open-garmin-coach/issues) ahead of PyPI publication.

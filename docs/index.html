@@ -1,456 +1,174 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>open-garmin-coach — AI Training Plans Built Around Your Life</title>
-  <meta name="description" content="Connect Claude, Gemini, or ChatGPT to your Garmin watch. View and edit your Garmin calendar, plan around multiple races and real-life schedules, and sync straight to your wrist." />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23111317'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%230066cc' stroke-width='3'/%3E%3C/svg%3E" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>open-garmin-coach — Your Garmin, coached around your life</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230066cc'/></svg>" />
+  <meta name="description" content="Open-source local Garmin Connect training app. Sign in locally, set your real-life schedule and preferences, and sync structured workouts straight to your Forerunner." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Clean Athlete Navigation -->
-  <header class="site-nav">
-    <div class="container nav-inner">
-      <a class="brand" href="#showcase">
-        <span class="brand-dot" aria-hidden="true"></span>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true"></span>
         <span>open-garmin-coach</span>
       </a>
-
       <nav class="nav-links" aria-label="Primary">
-        <a href="#calendar">Calendar</a>
-        <a href="#ai-coach">AI Coach</a>
-        <a href="#pacing">Race Pacing</a>
+        <a href="#showcase">Watch</a>
+        <a href="#demo">Try Demo</a>
+        <a href="#get-started">Get Started</a>
+        <a href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener">GitHub</a>
       </nav>
-
-      <div class="nav-right">
-        <button id="btn-open-garmin" type="button" class="athlete-pill">Connect Watch</button>
-        <button id="theme-toggle" type="button" class="btn btn-secondary btn-sm" aria-label="Switch color theme">Dark</button>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">◐</button>
+        <a href="#get-started" class="btn btn-primary btn-sm">Run Locally</a>
       </div>
     </div>
   </header>
 
-  <main>
-    <!-- Scroll-Choreographed 3D Forerunner 965 Showcase -->
-    <section id="showcase" class="showcase">
-      <div class="container showcase-grid">
-        <div class="story-col">
-          <article class="story-beat active" data-beat="0">
-            <div class="beat-kicker">Forerunner 965</div>
-            <h1>Training built around your life.</h1>
-            <p class="beat-copy">Your watch. Your schedule. Your AI.</p>
-            <div class="hero-actions">
-              <a class="btn btn-accent" href="#ai-coach">Plan with AI</a>
-              <a class="btn btn-secondary" href="#calendar">Open Calendar</a>
-            </div>
-          </article>
+  <!-- HERO -->
+  <section id="top" class="hero">
+    <div class="hero-copy">
+      <h1>Training that fits your life.<br />Straight to your Garmin.</h1>
+      <p class="lead">
+        Sign in locally, set your long-run day, easy caps, commitments, and races — then drag, edit, or ask your AI coach. Everything syncs to your watch.
+      </p>
+      <div class="hero-ctas">
+        <a href="#get-started" class="btn btn-primary">Launch Local App</a>
+        <a href="#demo" class="btn btn-secondary">Try Interactive Demo</a>
+      </div>
+    </div>
+  </section>
 
-          <article class="story-beat" data-beat="1">
-            <div class="beat-kicker">Garmin Calendar</div>
-            <h2>Edit what’s on your watch.</h2>
-            <p class="beat-copy">Drag workouts, adjust days, plan multiple races.</p>
-          </article>
-
-          <article class="story-beat" data-beat="2">
-            <div class="beat-kicker">Any AI — Or None</div>
-            <h2>Use Claude, Gemini, or ChatGPT.</h2>
-            <p class="beat-copy">Works on free tiers, paid plans, or offline.</p>
-          </article>
-
-          <article class="story-beat" data-beat="3">
-            <div class="beat-kicker">Race Day</div>
-            <h2>Every split, right on your wrist.</h2>
-            <p class="beat-copy">Zones, negative splits, and fueling cues.</p>
-          </article>
-        </div>
-
-        <div class="watch-stage-col">
-          <div class="watch-stage-card">
-            <canvas id="watch-3d-canvas" aria-label="Interactive 3D Garmin Forerunner 965 watch"></canvas>
-            <div class="stage-hud">
-              <span id="stage-caption" class="stage-caption">Drag to spin · Scroll to preview</span>
-              <div class="beat-dots" role="group" aria-label="Watch screen preview">
-                <button type="button" class="beat-dot" data-jump-beat="0" aria-pressed="true" aria-label="Readiness screen"></button>
-                <button type="button" class="beat-dot" data-jump-beat="1" aria-pressed="false" aria-label="Weekly calendar screen"></button>
-                <button type="button" class="beat-dot" data-jump-beat="2" aria-pressed="false" aria-label="Active interval screen"></button>
-                <button type="button" class="beat-dot" data-jump-beat="3" aria-pressed="false" aria-label="Race-day split screen"></button>
-              </div>
-            </div>
+  <!-- PHOTOREAL APPLE-STYLE SCROLL SHOWCASE -->
+  <section id="showcase" class="showcase">
+    <div class="showcase-grid">
+      <div class="watch-sticky">
+        <div class="watch-stage" id="watch-stage">
+          <!-- Layer 0: Front watch with live canvas AMOLED overlay -->
+          <div class="watch-layer active" data-layer="0">
+            <img src="assets/forerunner-front.jpg" alt="Garmin Forerunner 965 front studio view" class="watch-img" />
+            <canvas id="watch-face-canvas" width="420" height="420" class="watch-canvas" aria-label="Live workout preview on Forerunner 965"></canvas>
           </div>
+          <!-- Layer 1: 3/4 Threshold angle -->
+          <div class="watch-layer" data-layer="1">
+            <img src="assets/forerunner-threshold.jpg" alt="Garmin Forerunner 965 threshold workout view" class="watch-img" loading="lazy" />
+          </div>
+          <!-- Layer 2: Readiness angle -->
+          <div class="watch-layer" data-layer="2">
+            <img src="assets/forerunner-readiness.jpg" alt="Garmin Forerunner 965 training readiness view" class="watch-img" loading="lazy" />
+          </div>
+        </div>
+        <div class="stage-dots" aria-label="Watch angle selector">
+          <button class="stage-dot active" data-goto="0" aria-label="Live workout face"></button>
+          <button class="stage-dot" data-goto="1" aria-label="Threshold view"></button>
+          <button class="stage-dot" data-goto="2" aria-label="Readiness view"></button>
         </div>
       </div>
-    </section>
 
-    <!-- Interactive Multi-Event Garmin Calendar -->
-    <section id="calendar" class="section">
-      <div class="container">
-        <div class="section-head">
-          <h2>Your Calendar</h2>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <button id="btn-sample-athlete" type="button" class="btn btn-secondary btn-sm">Sample Watch</button>
-            <button id="btn-import-garmin-inline" type="button" class="btn btn-secondary btn-sm">Import Garmin</button>
-            <div class="seg" role="group" aria-label="Pace units">
-              <button type="button" data-unit="km" aria-pressed="true">min/km</button>
-              <button type="button" data-unit="mi" aria-pressed="false">min/mi</button>
-            </div>
-          </div>
-        </div>
+      <div class="showcase-steps">
+        <article class="story-step active" data-step="0">
+          <span class="step-kicker">01 · Your Watch, Live</span>
+          <h2>Structured runs on your wrist.</h2>
+          <p>Warm-ups, intervals, easy pace or HR caps, and cool-downs — pushed directly to your Garmin calendar so you just press Start.</p>
+        </article>
 
-        <div class="workspace-card">
-          <!-- Multi-Event Strip -->
-          <div class="events-bar">
-            <div class="events-list" id="events-list"></div>
-            <button id="btn-toggle-add-event" type="button" class="btn btn-secondary btn-sm">+ Add Event</button>
-          </div>
+        <article class="story-step" data-step="1">
+          <span class="step-kicker">02 · Built Around Your Week</span>
+          <h2>Your schedule comes first.</h2>
+          <p>Pick your long-run day, max durations, gym commitments, travel dates, and A/B/C races. Drag any run to another day when life shifts.</p>
+        </article>
 
-          <div id="add-event-drawer" class="add-event-drawer">
-            <div class="add-event-grid">
-              <div class="field">
-                <label for="ev-name">Event</label>
-                <input id="ev-name" class="inp" type="text" placeholder="e.g., City Marathon" />
-              </div>
-              <div class="field">
-                <label for="ev-distance">Distance</label>
-                <select id="ev-distance" class="sel">
-                  <option value="5k">5K</option>
-                  <option value="10k">10K</option>
-                  <option value="half">Half Marathon</option>
-                  <option value="marathon" selected>Marathon</option>
-                  <option value="ultra50k">50K Ultra</option>
-                  <option value="custom">Other</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="ev-date">Date</label>
-                <input id="ev-date" class="inp mono" type="date" />
-              </div>
-              <div class="field">
-                <label for="ev-prio">Priority</label>
-                <select id="ev-prio" class="sel">
-                  <option value="A">A-Race</option>
-                  <option value="B">B-Race</option>
-                  <option value="C">C-Race</option>
-                </select>
-              </div>
-              <button id="btn-save-event" type="button" class="btn btn-accent btn-sm" style="height:36px;">Add</button>
-            </div>
-          </div>
+        <article class="story-step" data-step="2">
+          <span class="step-kicker">03 · Your Data, Your AI</span>
+          <h2>Reads Garmin. Works with or without AI.</h2>
+          <p>Uses your real VO2max, readiness, and history locally. Paste a free Gemini key, connect Claude via MCP, or use built-in no-AI planning.</p>
+        </article>
+      </div>
+    </div>
+  </section>
 
-          <!-- Flexible Horizon & View Toggle -->
-          <div class="cal-controls">
-            <div class="horizon-group">
-              <span>Start</span>
-              <input id="inp-start-date" class="inp mono" type="date" style="width:148px;height:32px;" aria-label="Plan start Monday" />
-              <div class="stepper" aria-label="Number of weeks">
-                <button id="btn-weeks-dec" type="button" aria-label="Fewer weeks">−</button>
-                <span id="weeks-count-label">6 wks</span>
-                <button id="btn-weeks-inc" type="button" aria-label="More weeks">+</button>
-              </div>
-              <button id="btn-fit-race" type="button" class="btn btn-ghost btn-sm">Fit to A-Race</button>
-            </div>
+  <!-- INTERACTIVE DEMO CALENDAR -->
+  <section id="demo" class="demo-section">
+    <div class="section-head">
+      <div>
+        <h2>Try the weekly calendar</h2>
+        <p class="muted">Drag any run to another day or click a workout to preview it on the Forerunner 965 above.</p>
+      </div>
+      <div class="unit-toggle" role="group" aria-label="Units">
+        <button id="unit-km" class="seg-btn active">km</button>
+        <button id="unit-mi" class="seg-btn">mi</button>
+      </div>
+    </div>
 
-            <div class="seg" role="group" aria-label="Calendar view">
-              <button type="button" data-cal-view="week" aria-pressed="true">Week</button>
-              <button type="button" data-cal-view="month" aria-pressed="false">Month</button>
-            </div>
-          </div>
+    <div class="demo-controls">
+      <label class="ctrl">
+        <span>Coaching Style</span>
+        <select id="demo-philosophy"></select>
+      </label>
+      <label class="ctrl">
+        <span>Goal Race</span>
+        <select id="demo-distance"></select>
+      </label>
+      <label class="ctrl">
+        <span>Target Time</span>
+        <input id="demo-time" type="text" value="1:42:00" placeholder="1:42:00" />
+      </label>
+      <label class="ctrl">
+        <span>Runs / Week: <strong id="demo-days-val" class="mono">5</strong></span>
+        <input id="demo-days" type="range" min="3" max="7" value="5" />
+      </label>
+    </div>
 
-          <div class="cal-body">
-            <!-- Draggable Session Chips -->
-            <div class="palette-row" aria-label="Draggable workout templates">
-              <span class="palette-label">Drag:</span>
-              <span class="drag-chip" draggable="true" data-template-kind="easy"><i class="chip-dot" style="background:var(--z-easy)"></i>Easy</span>
-              <span class="drag-chip" draggable="true" data-template-kind="threshold"><i class="chip-dot" style="background:var(--amber)"></i>Threshold</span>
-              <span class="drag-chip" draggable="true" data-template-kind="vo2max"><i class="chip-dot" style="background:var(--z-interval)"></i>Intervals</span>
-              <span class="drag-chip" draggable="true" data-template-kind="long"><i class="chip-dot" style="background:var(--blue)"></i>Long Run</span>
-              <span class="drag-chip" draggable="true" data-template-kind="trail_hills"><i class="chip-dot" style="background:var(--amber)"></i>Hills</span>
-              <span class="drag-chip" draggable="true" data-template-kind="cross"><i class="chip-dot" style="background:var(--z-cross)"></i>Strength</span>
-              <span class="drag-chip" draggable="true" data-template-kind="rest"><i class="chip-dot" style="background:var(--z-recovery)"></i>Rest</span>
-            </div>
+    <div id="demo-zones" class="zones-strip"></div>
 
-            <!-- Week View -->
-            <div id="week-view-wrap">
-              <div class="week-rail-head">
-                <strong id="week-summary-text" style="font-size:0.88rem;">Week 1</strong>
-              </div>
-              <div id="week-rail" class="week-rail" role="group" aria-label="Select week"></div>
-              <div id="dnd-board" class="dnd-board" aria-label="Weekly workout board"></div>
-            </div>
+    <div id="demo-week-grid" class="week-grid"></div>
 
-            <!-- Month View -->
-            <div id="month-view-wrap" style="display:none;">
-              <div class="month-nav">
-                <button id="btn-month-prev" type="button" class="btn btn-secondary btn-sm">←</button>
-                <strong id="month-label" style="font-size:0.95rem;"></strong>
-                <button id="btn-month-next" type="button" class="btn btn-secondary btn-sm">→</button>
-              </div>
-              <div class="month-weekdays">
-                <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
-              </div>
-              <div id="month-grid" class="month-grid"></div>
-            </div>
+    <div id="demo-selected-card" class="selected-card"></div>
+  </section>
 
-            <!-- Inline Workout Editor -->
-            <div id="editor-drawer" class="editor-drawer"></div>
-          </div>
+  <!-- GET STARTED LOCALLY -->
+  <section id="get-started" class="start-section">
+    <div class="start-card">
+      <div class="start-copy">
+        <h2>Connect your real Garmin in 60 seconds</h2>
+        <p class="muted">
+          Because Garmin Connect has no browser OAuth, open-garmin-coach runs privately on your own computer. Sign in with email + MFA, view your real calendar, and sync changes live.
+        </p>
+        <div class="pill-row">
+          <span class="info-pill">100% local · 127.0.0.1</span>
+          <span class="info-pill">Free Gemini / Claude / No-AI</span>
+          <span class="info-pill">MIT Open Source</span>
         </div>
       </div>
-    </section>
 
-    <!-- AI Coach Hub (Works with Claude, Gemini, ChatGPT — Free, Paid, or Offline) -->
-    <section id="ai-coach" class="section">
-      <div class="container">
-        <div class="section-head">
-          <h2>AI Coach</h2>
+      <div class="start-code">
+        <div class="code-box">
+          <pre id="install-cmd" class="mono">pip install git+https://github.com/Danish-588/open-garmin-coach.git
+open-garmin-coach app</pre>
+          <button id="copy-install-btn" class="btn btn-secondary btn-sm">Copy</button>
         </div>
-
-        <div class="ai-shell">
-          <div class="ai-top">
-            <div class="seg" role="tablist" aria-label="Coaching mode">
-              <button type="button" role="tab" data-ai-tab="your-ai" aria-pressed="true">Claude · ChatGPT · Gemini</button>
-              <button type="button" role="tab" data-ai-tab="sync" aria-pressed="false">Export &amp; Sync</button>
-              <button type="button" role="tab" data-ai-tab="offline" aria-pressed="false">Offline Starter</button>
-            </div>
-            <span id="ai-context-badge" class="mono" style="font-size:0.76rem;color:var(--ink-2);"></span>
-          </div>
-
-          <div class="ai-body">
-            <!-- Tab 1: Use Your Own AI (Free or Paid) -->
-            <div class="ai-pane active" data-ai-pane="your-ai">
-              <div class="two-col">
-                <div class="panel-card">
-                  <h3>1. Tell your coach</h3>
-                  <div class="field" style="margin-top:10px;">
-                    <label for="coach-notes">Schedule, travel, injuries, preferences</label>
-                    <textarea id="coach-notes" class="txt" placeholder="45m max Tue/Thu, soccer Wed, Sunday long runs, traveling next Friday..."></textarea>
-                  </div>
-                  <div class="ai-launch-row">
-                    <button id="btn-launch-chatgpt" type="button" class="ai-btn">ChatGPT ↗</button>
-                    <button id="btn-launch-claude" type="button" class="ai-btn">Claude ↗</button>
-                    <button id="btn-launch-gemini" type="button" class="ai-btn">Gemini ↗</button>
-                    <button id="btn-copy-prompt" type="button" class="btn btn-accent btn-sm">Copy Prompt</button>
-                  </div>
-                  <div id="ai-launch-status" class="status-note"></div>
-                </div>
-
-                <div class="panel-card">
-                  <h3>2. Paste reply onto calendar</h3>
-                  <div class="field" style="margin-top:10px;">
-                    <label for="ai-reply-input">Plan from Claude, ChatGPT, or Gemini</label>
-                    <textarea id="ai-reply-input" class="txt mono" style="font-size:0.79rem;" placeholder="Paste the JSON reply here..."></textarea>
-                  </div>
-                  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
-                    <button id="btn-import-ai-reply" type="button" class="btn btn-accent btn-sm">Load to Calendar</button>
-                    <button id="btn-load-sample-ai" type="button" class="btn btn-secondary btn-sm">Try Example</button>
-                  </div>
-                  <div id="ai-import-status" class="status-note"></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Tab 2: Send to Garmin Watch & Calendar -->
-            <div class="ai-pane" data-ai-pane="sync">
-              <div class="sync-grid">
-                <div class="panel-card">
-                  <h3>Apple / Google Calendar</h3>
-                  <p class="panel-hint">Export every session as an .ics file.</p>
-                  <button id="btn-dl-ics" type="button" class="btn btn-accent btn-sm">Download .ics</button>
-                </div>
-
-                <div class="panel-card">
-                  <h3>Garmin Workout File</h3>
-                  <p class="panel-hint">Download your week or full block.</p>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <button id="btn-dl-week" type="button" class="btn btn-secondary btn-sm">Week (.json)</button>
-                    <button id="btn-dl-block" type="button" class="btn btn-secondary btn-sm">Full Block (.json)</button>
-                  </div>
-                </div>
-
-                <div class="panel-card">
-                  <h3>Direct Watch Sync</h3>
-                  <p class="panel-hint">Sign in once locally to sync automatically.</p>
-                  <pre class="mini-pre"><code>pip install -e .
-open-garmin-coach login</code></pre>
-                </div>
-              </div>
-            </div>
-
-            <!-- Tab 3: Built-In Offline Planner (No AI Account Needed) -->
-            <div class="ai-pane" data-ai-pane="offline">
-              <div class="panel-card">
-                <h3>Instant Plan — No AI Needed</h3>
-                <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:12px;align-items:end;margin-top:12px;">
-                  <div class="field">
-                    <label for="sel-philosophy">Style</label>
-                    <select id="sel-philosophy" class="sel"></select>
-                  </div>
-                  <div class="field">
-                    <label for="sel-offline-days">Runs / Week</label>
-                    <select id="sel-offline-days" class="sel">
-                      <option value="3">3 days</option>
-                      <option value="4">4 days</option>
-                      <option value="5" selected>5 days</option>
-                      <option value="6">6 days</option>
-                    </select>
-                  </div>
-                  <button id="btn-apply-offline" type="button" class="btn btn-accent" style="height:36px;">Build Plan</button>
-                </div>
-                <p id="phil-summary" style="font-size:0.83rem;color:var(--ink-2);margin-top:12px;"></p>
-              </div>
-            </div>
-          </div>
-        </div>
+        <p class="code-note">Want to explore locally without signing in first? Run <code class="mono">open-garmin-coach app --demo</code>.</p>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- Race Pacing & Training Zones -->
-    <section id="pacing" class="section">
-      <div class="container">
-        <div class="section-head">
-          <h2>Paces &amp; Splits</h2>
-        </div>
-
-        <div class="two-col">
-          <div class="panel-card">
-            <h3>Fitness</h3>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
-              <div class="field">
-                <label for="prof-mode">Based On</label>
-                <select id="prof-mode" class="sel">
-                  <option value="goal">Race Time</option>
-                  <option value="vo2max">Garmin VO2max</option>
-                  <option value="easy">Easy Pace</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="prof-cal-val">Value</label>
-                <input id="prof-cal-val" class="inp mono" type="text" value="3:30:00" />
-              </div>
-              <div class="field">
-                <label for="prof-dist">Distance</label>
-                <select id="prof-dist" class="sel">
-                  <option value="5k">5K</option>
-                  <option value="10k">10K</option>
-                  <option value="half">Half Marathon</option>
-                  <option value="marathon" selected>Marathon</option>
-                  <option value="ultra50k">50K Ultra</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="prof-strategy">Split Style</label>
-                <select id="prof-strategy" class="sel">
-                  <option value="negative_split" selected>Negative Split</option>
-                  <option value="even">Even</option>
-                  <option value="conservative_start">Conservative Start</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="prof-max-hr">Max HR</label>
-                <input id="prof-max-hr" class="inp mono" type="number" min="100" max="240" value="190" />
-              </div>
-              <div class="field">
-                <label for="prof-rest-hr">Resting HR</label>
-                <input id="prof-rest-hr" class="inp mono" type="number" min="30" max="120" value="50" />
-              </div>
-            </div>
-            <p id="hr-summary" class="mono" style="font-size:0.78rem;color:var(--ink-2);margin-top:14px;"></p>
-          </div>
-
-          <div class="panel-card">
-            <h3>Pace Zones</h3>
-            <div class="table-scroll">
-              <table class="clean-table tabular">
-                <thead>
-                  <tr><th>Zone</th><th>Pace</th><th>Feel</th></tr>
-                </thead>
-                <tbody id="zones-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel-card" style="margin-top:20px;">
-          <h3>Race Splits &amp; Fueling</h3>
-          <div class="table-scroll">
-            <table class="clean-table tabular">
-              <thead>
-                <tr><th>Checkpoint</th><th>Pace</th><th>Elapsed</th></tr>
-              </thead>
-              <tbody id="race-splits-tbody"></tbody>
-            </table>
-          </div>
-          <p id="race-fuel-note" style="font-size:0.82rem;color:var(--ink-2);margin-top:12px;"></p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- Quiet Footer (Developer & Open-Source Links) -->
-  <footer class="site-footer">
-    <div class="container footer-grid">
-      <div>open-garmin-coach · Free &amp; open-source. Independent project, not affiliated with Garmin Ltd.</div>
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>open-garmin-coach · Community fork of <a href="https://github.com/st3v/garmin-workouts-mcp" target="_blank" rel="noopener">st3v/garmin-workouts-mcp</a> (MIT)</span>
       <div class="footer-links">
-        <a href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener noreferrer">GitHub &amp; Developer Setup</a>
-        <a href="https://github.com/Danish-588/open-garmin-coach#security--privacy" target="_blank" rel="noopener noreferrer">Privacy &amp; Security</a>
-        <a href="https://github.com/Danish-588/open-garmin-coach/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Release Notes</a>
-        <a href="https://github.com/Danish-588/open-garmin-coach/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+        <a href="https://github.com/Danish-588/open-garmin-coach#readme" target="_blank" rel="noopener">MCP Setup</a>
+        <a href="https://github.com/Danish-588/open-garmin-coach#security--privacy" target="_blank" rel="noopener">Security &amp; Privacy</a>
+        <a href="https://github.com/Danish-588/open-garmin-coach/issues" target="_blank" rel="noopener">Issues</a>
       </div>
     </div>
   </footer>
 
-  <!-- Clean Garmin Watch Import Modal -->
-  <div id="garmin-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-        <h3 id="modal-title" style="font-size:1.1rem;">Bring In Your Garmin Watch Data</h3>
-        <button id="btn-close-modal" type="button" class="btn btn-ghost btn-sm" aria-label="Close">✕</button>
-      </div>
-      <p style="font-size:0.85rem;color:var(--ink-2);margin-top:8px;">
-        Your VO2max, heart rate, recent mileage, and existing Garmin calendar stay 100% private in your browser.
-      </p>
-
-      <div id="modal-drop" class="dropzone">
-        <p style="margin-bottom:10px;">Drop your exported Garmin snapshot (<code>my-profile.json</code>)</p>
-        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
-          <label for="prof-file" class="btn btn-accent btn-sm" style="cursor:pointer;">Choose File</label>
-          <input id="prof-file" type="file" accept="application/json,.json" style="display:none;" />
-          <button id="btn-modal-demo" type="button" class="btn btn-secondary btn-sm">Try Sample Athlete</button>
-          <button id="btn-modal-clear" type="button" class="btn btn-ghost btn-sm">Disconnect</button>
-        </div>
-      </div>
-
-      <p style="font-size:0.79rem;color:var(--ink-3);margin-top:14px;">
-        Export from your computer anytime with: <code>open-garmin-coach profile --out my-profile.json</code>
-      </p>
-    </div>
-  </div>
-
   <script src="app.js"></script>
-  <script type="module">
-    import { initWatch3D } from "./watch3d.js";
-    const canvas = document.getElementById("watch-3d-canvas");
-    const showcase = document.getElementById("showcase");
-    const beats = Array.from(document.querySelectorAll(".story-beat"));
-    const dots = Array.from(document.querySelectorAll(".beat-dot"));
-
-    function setActiveBeat(idx) {
-      beats.forEach((b, i) => b.classList.toggle("active", i === idx));
-      dots.forEach((d, i) => d.setAttribute("aria-pressed", String(i === idx)));
-    }
-
-    const ctrl = initWatch3D(canvas, showcase, setActiveBeat);
-    window.__OGC_WATCH3D__ = ctrl;
-
-    dots.forEach((d) => {
-      d.addEventListener("click", () => {
-        const idx = Number(d.dataset.jumpBeat);
-        setActiveBeat(idx);
-        if (ctrl) ctrl.setBeat(idx);
-      });
-    });
-  </script>
 </body>
 </html>

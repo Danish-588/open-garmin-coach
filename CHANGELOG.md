@@ -4,6 +4,24 @@ All notable changes to **open-garmin-coach** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] — 2026-12-25
+
+### Added
+- **Local Web Application (`open-garmin-coach app`):**
+  - Dependency-free `127.0.0.1` local HTTP server (`garmin_workouts_mcp/webapp.py`) with CSRF token protection, direct Garmin Connect sign-in + 2-step MFA (`garth` `return_on_mfa` / `resume_login`), automatic session resume (`GARTH_TOKEN` / `~/.garth`), and `--demo` offline mode.
+  - Athlete-first UI (`garmin_workouts_mcp/webui/`) with a live Month/Week Garmin calendar showing both completed activities and scheduled workouts, drag-and-drop rescheduling, inline workout editor drawer, quick add-run flow, and clear sync status.
+- **First-Class Athlete Preferences (`garmin_workouts_mcp/preferences.py`):**
+  - Persisted locally in `~/.open-garmin-coach/preferences.json` and exposed to MCP via `get_preferences` and `set_preferences` (23 MCP tools total).
+  - Supports long-run preferred days/max duration/terrain, easy-run days/duration/pace or HR cap, recurring commitments (gym, sports, time windows), travel/blackout ranges (blocked or easy-only), multi-race A/B/C calendar with auto-taper and post-race recovery, units, warm-up/cool-down defaults, and existing-workout policy.
+  - Preference-aware planner `build_training_block_from_preferences` supporting 1–26 weeks or "until next A-race".
+- **In-App AI Coach Proxy (`garmin_workouts_mcp/coach_ai.py`):**
+  - Optional conversational coach supporting Google Gemini (free tier), Anthropic Claude, and OpenAI using a locally saved key (`~/.open-garmin-coach/ai_config.json`, `0600` permissions), plus a built-in no-AI fallback.
+  - Every proposed workout is validated via `make_payload()` and previewed as a diff before syncing to Garmin.
+
+### Changed
+- **Photoreal Forerunner 965 Landing Page (`docs/`):**
+  - Replaced procedural Three.js geometry with high-resolution studio renders of the Garmin Forerunner 965 that smoothly transition on scroll, paired with a live `<canvas>` AMOLED workout overlay and interactive drag-and-drop demo week.
+
 ## [0.10.0] — 2026-12-25
 
 ### Added
