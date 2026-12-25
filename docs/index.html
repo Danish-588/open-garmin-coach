@@ -1,329 +1,433 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>open-garmin-coach — Structured AI Training Plans for Garmin Watches</title>
+  <title>open-garmin-coach — Adaptive AI Training Studio for Garmin Watches</title>
   <meta
     name="description"
-    content="Open-source MCP server, VDOT pace & HR zone engine, and interactive Garmin watch workout builder. Turn running philosophies into scheduled Garmin Connect workouts."
+    content="Open-source Garmin Connect MCP server, athlete VO2max & HR profile telemetry, schedule-first multi-week block planner, and interactive 3D watch workout studio."
   />
   <link
     rel="icon"
     type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23d44619'/%3E%3Cpolyline points='23 11 14 20 9 15' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23c9ff2e'/%3E%3Cpolyline points='23 11 14 20 9 15' fill='none' stroke='%230a0e05' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
   />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a href="#top" class="wordmark" aria-label="open-garmin-coach home">
-        <span class="wordmark-badge" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+  <div class="ambient-backdrop" aria-hidden="true"></div>
+
+  <div class="nav-shell">
+    <header class="nav-bar">
+      <a href="#top" class="brand-lockup" aria-label="open-garmin-coach home">
+        <span class="brand-orb" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12" />
           </svg>
         </span>
         <span>open-garmin-coach</span>
-        <span class="version-tag">v0.8.0</span>
+        <span class="nav-ver">v0.9.0</span>
       </a>
 
-      <nav class="nav-menu" aria-label="Primary navigation">
-        <a href="#builder">Workout Studio</a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#profile">My Profile</a>
+        <a href="#studio">Block Studio</a>
         <a href="#philosophies">Philosophies</a>
-        <a href="#setup">CLI &amp; Setup</a>
-        <a href="#roadmap">Roadmap</a>
+        <a href="#cli">CLI &amp; MCP</a>
       </nav>
 
-      <div class="topbar-right">
-        <button id="theme-toggle" class="ghost-btn" type="button" aria-label="Switch Daylight and Night Run theme">
-          <span id="theme-toggle-label">Night Run</span>
-        </button>
-        <a
-          class="ghost-btn"
-          href="https://github.com/Danish-588/open-garmin-coach"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          GitHub
-        </a>
+      <div class="nav-actions">
+        <button id="nav-profile-chip" class="profile-chip" type="button">Set Athlete Profile</button>
+        <button id="theme-toggle" class="btn btn-glass btn-sm" type="button">Alpine Light</button>
+        <a class="btn btn-glass btn-sm" href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
-    </div>
-  </header>
+    </header>
+  </div>
 
   <main id="top">
-    <!-- Hero + Live Interactive Watch Simulator -->
+    <!-- Hero + Pointer-Tilting 3D Garmin Watch Artifact -->
     <section class="hero">
-      <div class="container hero-layout">
+      <div class="wrap hero-grid">
         <div>
-          <p class="hero-label">Open-Source MCP Server &amp; Running CLI · MIT</p>
+          <p class="hero-kicker">Open-Source Garmin MCP · Athlete Telemetry · 1–16 Week Blocks</p>
           <h1>
-            Write training plans in plain English.
-            <span class="hero-accent-word">Run them</span> on your Garmin watch.
+            Training built around <em>your physiology</em> and your actual week.
           </h1>
-          <p class="hero-copy">
-            An open-source Model Context Protocol server and VDOT pace engine for runners.
-            Let Antigravity or Claude calculate exact training zones, build structured intervals
-            with fueling notes, and schedule entire blocks to Garmin Connect—without ever pasting
-            a password into chat.
+          <p class="hero-lead">
+            Import your Garmin VO2max, heart rate, and recent mileage. Pick which days you can actually run,
+            cap busy weekdays, customize any workout step, and push multi-week blocks straight to your watch via MCP.
           </p>
-          <div class="hero-cta-row">
-            <a class="btn btn-primary" href="#builder">Build a Week &amp; Preview on Watch</a>
-            <a class="btn btn-outline" href="#setup">Install &amp; Login</a>
-            <a
-              class="btn btn-outline"
-              href="https://github.com/Danish-588/open-garmin-coach/blob/main/CHANGELOG.md"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Changelog
-            </a>
+          <div class="hero-cta">
+            <a class="btn btn-volt" href="#studio">Build Your Custom Block</a>
+            <a class="btn btn-glass" href="#profile">Import Garmin Profile</a>
+            <a class="btn btn-glass" href="https://github.com/Danish-588/open-garmin-coach/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">v0.9.0 Changelog</a>
           </div>
-          <div class="hero-flow-strip" aria-label="Workflow">
-            <span>Philosophy or Prompt</span>
-            <span class="arrow" aria-hidden="true">→</span>
-            <span>VDOT Zones + MCP</span>
-            <span class="arrow" aria-hidden="true">→</span>
-            <span>Garmin Connect Calendar</span>
-            <span class="arrow" aria-hidden="true">→</span>
-            <span>Wrist Sync</span>
+          <div class="hero-stat-strip tabular">
+            <div class="hero-stat">
+              <strong>18 MCP Tools</strong>
+              <span>Profile, readiness, PRs &amp; bulk</span>
+            </div>
+            <div class="hero-stat">
+              <strong>1–16 Weeks</strong>
+              <span>Base · Build · Peak · Taper</span>
+            </div>
+            <div class="hero-stat">
+              <strong>100% Local</strong>
+              <span>Zero cloud profile tracking</span>
+            </div>
           </div>
         </div>
 
-        <aside class="watch-stage" aria-label="Interactive Garmin watch workout preview">
-          <div class="watch-shell">
-            <div class="watch-screen">
-              <svg class="watch-ring-svg" viewBox="0 0 256 256" aria-hidden="true">
-                <circle class="watch-ring-bg" cx="128" cy="128" r="118" />
-                <circle id="watch-ring-progress" class="watch-ring-progress" cx="128" cy="128" r="118" />
-              </svg>
-              <div id="watch-step-meta" class="watch-step-meta">STEP 1/10 · WARMUP</div>
-              <div id="watch-step-name" class="watch-step-name">Warm-up</div>
-              <div id="watch-duration" class="watch-duration">12:00</div>
-              <div id="watch-target-pill" class="watch-target-pill">5:22–5:57 /km</div>
-              <div id="watch-next" class="watch-next">NEXT: 6:00 Threshold Cruise</div>
+        <!-- True 3D Multi-Layer Interactive Garmin Watch -->
+        <aside class="watch-arena" aria-label="Interactive 3D Garmin watch preview">
+          <div id="watch-rig" class="watch-rig">
+            <div class="watch-strap" aria-hidden="true"></div>
+
+            <div class="watch-floater top-right">
+              <span class="floater-label">Physiology</span>
+              <span id="floater-vdot" class="floater-val">VDOT 44.6</span>
+            </div>
+
+            <div class="watch-floater bottom-left">
+              <span class="floater-label">Active Block</span>
+              <span id="floater-block" class="floater-val">8w · Base</span>
+            </div>
+
+            <div class="watch-case">
+              <span class="watch-pusher p-tr" aria-hidden="true"></span>
+              <span class="watch-pusher p-br" aria-hidden="true"></span>
+              <span class="watch-pusher p-tl" aria-hidden="true"></span>
+              <span class="watch-pusher p-ml" aria-hidden="true"></span>
+              <span class="watch-pusher p-bl" aria-hidden="true"></span>
+
+              <div id="watch-dial" class="watch-dial">
+                <div class="watch-glare" aria-hidden="true"></div>
+                <svg class="watch-svg" viewBox="0 0 256 256" aria-hidden="true">
+                  <circle class="watch-track" cx="128" cy="128" r="116" />
+                  <circle id="watch-arc" class="watch-arc" cx="128" cy="128" r="116" />
+                </svg>
+                <div id="w-meta" class="w-meta">1/10 · WARMUP</div>
+                <div id="w-title" class="w-title">Warm-up</div>
+                <div id="w-measure" class="w-measure">10:00</div>
+                <div id="w-target" class="w-target">5:22–5:57 /km</div>
+                <div id="w-next" class="w-next">NEXT: 6:00 Threshold Rep</div>
+              </div>
             </div>
           </div>
 
-          <div class="watch-controls">
-            <button id="watch-prev" class="btn btn-outline btn-sm" type="button">‹ Prev Step</button>
-            <button id="watch-next-btn" class="btn btn-outline btn-sm" type="button">Next Step ›</button>
+          <div class="watch-bar">
+            <button id="w-prev" class="btn btn-glass btn-sm" type="button">‹ Prev</button>
+            <button id="w-play" class="btn btn-volt btn-sm" type="button">▶ Play</button>
+            <button id="w-next-btn" class="btn btn-glass btn-sm" type="button">Next ›</button>
           </div>
-          <p id="watch-workout-caption" class="watch-caption">
-            Live wrist preview — click steps above or select any day in the Workout Studio below.
-          </p>
+          <p id="watch-caption" class="watch-hint">Move cursor over watch to tilt in 3D · click any day below to preview</p>
         </aside>
       </div>
     </section>
 
-    <!-- Primary Interactive Workspace: VDOT, Sample Week & MCP Prompt/JSON Studio -->
-    <section id="builder" class="section">
-      <div class="container">
-        <div class="section-top">
+    <!-- My Athlete Profile & Garmin Telemetry -->
+    <section id="profile" class="band">
+      <div class="wrap">
+        <div class="band-head">
           <div>
-            <h2>Workout, VDOT &amp; MCP Studio</h2>
-            <p class="section-desc">
-              Powered by the exact Daniels-Gilbert VDOT &amp; Karvonen HR equations shipped in
-              <code>open-garmin-coach</code>. Click any workout tile to step through it on the watch
-              above or export validated Garmin MCP JSON.
+            <h2>My Garmin Athlete Profile</h2>
+            <p class="band-sub">
+              Bring your real Garmin VO2max, heart rate, PRs, and 28-day mileage into the Studio—or enter your numbers manually.
+              Export anytime via <code>open-garmin-coach profile --out my-profile.json</code>.
             </p>
           </div>
+          <span class="privacy-tag">Stored locally in browser · Never uploaded</span>
         </div>
 
-        <form class="studio-controls" onsubmit="return false;" aria-label="Training calibration controls">
-          <div class="field c-4">
-            <label class="field-label" for="builder-philosophy">Training Philosophy</label>
-            <select id="builder-philosophy" class="select"></select>
-          </div>
+        <div class="profile-grid">
+          <div class="layer-card">
+            <div class="profile-header-row">
+              <h3>Profile &amp; Physiology</h3>
+              <div class="dropzone-actions">
+                <button id="load-demo-profile" class="btn btn-glass btn-sm" type="button">Load Demo Runner</button>
+                <button id="clear-profile" class="btn btn-glass btn-sm" type="button">Clear</button>
+              </div>
+            </div>
 
-          <div class="field c-5">
-            <span class="field-label">Race Distance</span>
-            <div class="seg-group" role="group" aria-label="Race distance">
-              <button type="button" data-distance="5k" aria-pressed="false">5K</button>
-              <button type="button" data-distance="10k" aria-pressed="false">10K</button>
-              <button type="button" data-distance="half" aria-pressed="false">Half</button>
-              <button type="button" data-distance="marathon" aria-pressed="true">Marathon</button>
-              <button type="button" data-distance="ultra50k" aria-pressed="false">50K</button>
+            <div class="profile-fields">
+              <div class="field">
+                <label class="field-lbl" for="prof-name">Athlete Name</label>
+                <input id="prof-name" class="inp" type="text" placeholder="Your name" />
+              </div>
+              <div class="field">
+                <label class="field-lbl" for="prof-vo2max">Garmin VO2max</label>
+                <input id="prof-vo2max" class="inp mono" type="number" step="0.1" min="20" max="90" placeholder="52.0" />
+              </div>
+              <div class="field">
+                <label class="field-lbl" for="prof-max-hr">Max HR (bpm)</label>
+                <input id="prof-max-hr" class="inp mono" type="number" min="100" max="240" placeholder="190" />
+              </div>
+              <div class="field">
+                <label class="field-lbl" for="prof-rest-hr">Resting HR (bpm)</label>
+                <input id="prof-rest-hr" class="inp mono" type="number" min="30" max="120" placeholder="48" />
+              </div>
+              <div class="field">
+                <label class="field-lbl" for="prof-weekly-km">Avg Run km/wk</label>
+                <input id="prof-weekly-km" class="inp mono" type="number" step="0.5" placeholder="48" />
+              </div>
+              <div class="field">
+                <label class="field-lbl" for="prof-longest-km">Longest Recent km</label>
+                <input id="prof-longest-km" class="inp mono" type="number" step="0.5" placeholder="22" />
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;margin-bottom:14px;">
+              <button id="save-manual-profile" class="btn btn-volt btn-sm" type="button">Apply Profile to Studio</button>
+            </div>
+
+            <div id="profile-dropzone" class="dropzone">
+              <div class="dropzone-copy">
+                <strong>Import Garmin Profile Snapshot (.json)</strong>
+                Drop your local file from <code>open-garmin-coach profile --out my-profile.json</code>
+              </div>
+              <div class="dropzone-actions">
+                <label class="btn btn-glass btn-sm" for="profile-file-input" style="cursor:pointer;">Choose JSON File</label>
+                <input id="profile-file-input" type="file" accept="application/json,.json" style="display:none;" />
+              </div>
             </div>
           </div>
 
-          <div class="field c-3">
-            <span class="field-label">Pace Display</span>
-            <div class="seg-group" role="group" aria-label="Pace unit">
-              <button type="button" data-unit="km" aria-pressed="true">min/km</button>
-              <button type="button" data-unit="mi" aria-pressed="false">min/mi</button>
+          <div class="layer-card">
+            <h3 style="margin-bottom:14px;">Telemetry &amp; 28-Day History</h3>
+            <div class="telemetry-kpis tabular">
+              <div class="kpi-tile">
+                <span>VO2max</span>
+                <strong id="kpi-vo2" class="volt">—</strong>
+              </div>
+              <div class="kpi-tile">
+                <span>Avg / Week</span>
+                <strong id="kpi-vol">—</strong>
+              </div>
+              <div class="kpi-tile">
+                <span>Resting HR</span>
+                <strong id="kpi-rhr">—</strong>
+              </div>
             </div>
-          </div>
 
-          <div class="field c-3">
-            <span class="field-label">Calibrate From</span>
-            <div class="seg-group" role="group" aria-label="Input mode">
-              <button type="button" data-input-mode="goal" aria-pressed="true">Race Time</button>
-              <button type="button" data-input-mode="easy" aria-pressed="false">Easy Pace</button>
+            <div class="sparkline-box">
+              <div class="field-lbl">Weekly Volume Trend</div>
+              <div id="spark-bars" class="spark-bars"></div>
             </div>
-          </div>
 
-          <div class="field c-3">
-            <label class="field-label" id="builder-pace-label" for="builder-pace-input">Goal Marathon Time</label>
-            <input
-              id="builder-pace-input"
-              class="input mono"
-              type="text"
-              value="3:30:00"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <span id="builder-input-error" class="field-error" role="alert"></span>
-          </div>
-
-          <div class="field c-2">
-            <label class="field-label" for="builder-max-hr">Max HR (opt)</label>
-            <input id="builder-max-hr" class="input mono" type="number" min="100" max="240" placeholder="190" />
-          </div>
-
-          <div class="field c-2">
-            <label class="field-label" for="builder-rest-hr">Rest HR (opt)</label>
-            <input id="builder-rest-hr" class="input mono" type="number" min="30" max="120" placeholder="50" />
-          </div>
-
-          <div class="field c-2">
-            <label class="field-label" for="builder-days">Days / Week</label>
-            <div class="days-row">
-              <input id="builder-days" type="range" min="3" max="7" step="1" value="5" />
-              <span id="builder-days-value" class="days-val tabular">5 days</span>
-            </div>
-          </div>
-        </form>
-
-        <!-- VDOT + Equivalent Races Strip -->
-        <div class="vdot-strip tabular" aria-label="Estimated VDOT and equivalent race predictions">
-          <div class="vdot-score-block">
-            <span class="vdot-tag">Estimated VDOT</span>
-            <span id="vdot-number" class="vdot-number">44.6</span>
-          </div>
-          <div class="equiv-races">
-            <span class="equiv-item"><span>5K</span><span id="equiv-5k">—</span></span>
-            <span class="equiv-item"><span>10K</span><span id="equiv-10k">—</span></span>
-            <span class="equiv-item"><span>Half</span><span id="equiv-half">—</span></span>
-            <span class="equiv-item"><span>Marathon</span><span id="equiv-marathon">—</span></span>
-          </div>
-        </div>
-
-        <!-- 5 Pace Zones -->
-        <div class="zones-row tabular" aria-label="Training pace zones">
-          <div class="zone-cell easy">
-            <div class="zone-cell-name">Easy (E)</div>
-            <div id="zone-easy-val" class="zone-cell-val">—</div>
-          </div>
-          <div class="zone-cell marathon">
-            <div class="zone-cell-name">Marathon (M)</div>
-            <div id="zone-marathon-val" class="zone-cell-val">—</div>
-          </div>
-          <div class="zone-cell threshold">
-            <div class="zone-cell-name">Threshold (T)</div>
-            <div id="zone-threshold-val" class="zone-cell-val">—</div>
-          </div>
-          <div class="zone-cell interval">
-            <div class="zone-cell-name">Interval (I)</div>
-            <div id="zone-interval-val" class="zone-cell-val">—</div>
-          </div>
-          <div class="zone-cell repetition">
-            <div class="zone-cell-name">Repetition (R)</div>
-            <div id="zone-repetition-val" class="zone-cell-val">—</div>
-          </div>
-        </div>
-
-        <div id="hr-strip" class="hr-strip tabular" aria-live="polite"></div>
-
-        <!-- 7-Day Sample Week -->
-        <div class="ledger-header">
-          <h3>Sample Structured Week</h3>
-          <span class="ledger-hint">Select any active day to update the watch simulator above and JSON preview below.</span>
-        </div>
-        <div id="week-grid" class="week-ledger"></div>
-
-        <!-- Prompt & JSON Output -->
-        <div class="output-box">
-          <div class="output-bar">
-            <div class="tab-strip" role="tablist" aria-label="Output format">
-              <button type="button" class="tab-btn" data-output-tab="prompt" role="tab" aria-selected="true">
-                MCP Prompt
-              </button>
-              <button type="button" class="tab-btn" data-output-tab="json-single" role="tab" aria-selected="false">
-                Selected Workout JSON
-              </button>
-              <button type="button" class="tab-btn" data-output-tab="json-bulk" role="tab" aria-selected="false">
-                Full Week Bulk JSON
-              </button>
-            </div>
-            <div class="output-btns">
-              <button id="download-json-btn" type="button" class="btn btn-outline btn-sm" style="display:none;">
-                Download JSON
-              </button>
-              <button id="copy-output-btn" type="button" class="btn btn-primary btn-sm">Copy</button>
-            </div>
-          </div>
-          <pre id="output-code" class="code-pane"></pre>
-          <div class="output-foot">
-            <span id="output-footnote-text"></span>
-            <span>Validated in CI against <code>make_payload()</code></span>
+            <div class="field-lbl" style="margin-bottom:8px;">Recent Garmin Activities</div>
+            <ul id="recent-activities" class="recent-list"></ul>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Training Philosophy Field Manual -->
-    <section id="philosophies" class="section">
-      <div class="container">
-        <div class="section-top">
+    <!-- Schedule-First Multi-Week Block Studio & Customizer -->
+    <section id="studio" class="band">
+      <div class="wrap">
+        <div class="band-head">
           <div>
-            <h2>Running Philosophy Field Manual</h2>
-            <p class="section-desc">
-              Original educational summaries of seven widely used endurance methodologies. Pick one to compare intensity balance and signature sessions.
+            <h2>Schedule-First Multi-Week Block Studio</h2>
+            <p class="band-sub">
+              Never forced into someone else's Monday–Sunday schedule. Click any weekday to change its role or time cap,
+              add travel blackout dates, plan 1–16 weeks with automatic deload &amp; taper, and edit any workout step inline.
             </p>
           </div>
         </div>
 
-        <div class="dossier-grid">
-          <div id="dossier-index" class="dossier-index" role="tablist" aria-label="Training philosophies"></div>
-
-          <article class="dossier-body" role="tabpanel">
-            <div class="dossier-head">
-              <div>
-                <h3 id="phil-title">Jack Daniels (VDOT)</h3>
-                <p id="phil-summary"></p>
-              </div>
-              <button id="load-into-builder" class="btn btn-primary btn-sm" type="button">
-                Open in Workout Studio ↑
-              </button>
+        <div class="layer-card" style="margin-bottom:20px;">
+          <div class="block-controls">
+            <div class="field span-3">
+              <label class="field-lbl" for="builder-philosophy">Training Philosophy</label>
+              <select id="builder-philosophy" class="sel"></select>
             </div>
 
-            <div class="dossier-cols">
+            <div class="field span-4">
+              <span class="field-lbl">Target Distance</span>
+              <div class="seg" role="group" aria-label="Target race distance">
+                <button type="button" data-distance="5k" aria-pressed="false">5K</button>
+                <button type="button" data-distance="10k" aria-pressed="false">10K</button>
+                <button type="button" data-distance="half" aria-pressed="false">Half</button>
+                <button type="button" data-distance="marathon" aria-pressed="true">Mar</button>
+                <button type="button" data-distance="ultra50k" aria-pressed="false">50K</button>
+              </div>
+            </div>
+
+            <div class="field span-3">
+              <span class="field-lbl">Calibrate From</span>
+              <div class="seg" role="group" aria-label="Zone calibration source">
+                <button type="button" data-input-mode="goal" aria-pressed="true">Race</button>
+                <button type="button" data-input-mode="vo2max" aria-pressed="false">VO2max</button>
+                <button type="button" data-input-mode="easy" aria-pressed="false">Easy</button>
+              </div>
+            </div>
+
+            <div class="field span-2">
+              <span class="field-lbl">Units</span>
+              <div class="seg" role="group" aria-label="Display units">
+                <button type="button" data-unit="km" aria-pressed="true">/km</button>
+                <button type="button" data-unit="mi" aria-pressed="false">/mi</button>
+              </div>
+            </div>
+
+            <div class="field span-3">
+              <label class="field-lbl" id="builder-cal-label" for="builder-cal-input">Goal Marathon Time</label>
+              <input id="builder-cal-input" class="inp mono" type="text" value="3:30:00" autocomplete="off" />
+              <span id="builder-err" style="font-size:0.74rem;color:var(--crimson);min-height:14px;"></span>
+            </div>
+
+            <div class="field span-3">
+              <label class="field-lbl" for="builder-weeks">Block Length: <strong id="builder-weeks-val" class="mono">8 wks</strong></label>
+              <input id="builder-weeks" type="range" min="1" max="16" step="1" value="8" style="margin-top:9px;accent-color:var(--volt);" />
+            </div>
+
+            <div class="field span-2">
+              <label class="field-lbl" for="builder-start-date">Start Monday</label>
+              <input id="builder-start-date" class="inp mono" type="date" />
+            </div>
+
+            <div class="field span-2">
+              <label class="field-lbl" for="builder-deload">Deload Wave</label>
+              <select id="builder-deload" class="sel">
+                <option value="3">Every 3 wks</option>
+                <option value="4" selected>Every 4 wks</option>
+                <option value="0">No deload</option>
+              </select>
+            </div>
+
+            <div class="field span-2">
+              <label class="field-lbl" for="builder-blackouts">Blackout Dates</label>
+              <input id="builder-blackouts" class="inp mono" type="text" placeholder="YYYY-MM-DD, ..." />
+            </div>
+          </div>
+
+          <!-- Flexible Mon-Sun Availability Matrix -->
+          <div class="avail-wrap">
+            <div class="avail-title-row">
+              <span class="field-lbl">Your Weekly Schedule (click any day to cycle role · set per-day max duration)</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-glass btn-sm" data-preset="busy_weekdays">Busy Weekdays + Sat Long</button>
+                <button type="button" class="btn btn-glass btn-sm" data-preset="balanced">Balanced 5-Day</button>
+                <button type="button" class="btn btn-glass btn-sm" data-preset="minimalist">3-Day Minimalist</button>
+                <button type="button" class="btn btn-glass btn-sm" data-preset="high_volume">6-Day High Volume</button>
+              </div>
+            </div>
+            <div id="avail-grid" class="avail-grid"></div>
+          </div>
+
+          <!-- VDOT + 5 Zones Summary -->
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;font-family:var(--font-mono);font-size:0.8rem;" class="tabular">
+            <span>VDOT <strong id="studio-vdot" style="color:var(--volt);font-size:1.05rem;">44.6</strong></span>
+            <span style="color:var(--ink-2);">
+              5K <strong id="eq-5k">—</strong> · 10K <strong id="eq-10k">—</strong> · Half <strong id="eq-half">—</strong> · Marathon <strong id="eq-mar">—</strong>
+            </span>
+          </div>
+          <div class="zones-5 tabular">
+            <div class="z-box"><span>Easy (E)</span><strong id="z-e">—</strong></div>
+            <div class="z-box m"><span>Marathon (M)</span><strong id="z-m">—</strong></div>
+            <div class="z-box t"><span>Threshold (T)</span><strong id="z-t">—</strong></div>
+            <div class="z-box i"><span>Interval (I)</span><strong id="z-i">—</strong></div>
+            <div class="z-box r"><span>Repetition (R)</span><strong id="z-r">—</strong></div>
+          </div>
+        </div>
+
+        <!-- 3D Isometric Multi-Week Volume Skyline -->
+        <div class="skyline-card">
+          <div class="skyline-top">
+            <div>
+              <h3 id="active-week-title">Week 1 of 8 · Base Phase</h3>
+              <p style="font-size:0.82rem;color:var(--ink-3);">Click any 3D week column to inspect, customize, or export that week.</p>
+            </div>
+            <div class="phase-legend">
+              <span><i class="phase-dot" style="background:var(--phase-base)"></i>Base</span>
+              <span><i class="phase-dot" style="background:var(--phase-build)"></i>Build</span>
+              <span><i class="phase-dot" style="background:var(--phase-peak)"></i>Peak</span>
+              <span><i class="phase-dot" style="background:var(--phase-deload)"></i>Deload</span>
+              <span><i class="phase-dot" style="background:var(--phase-taper)"></i>Taper</span>
+            </div>
+          </div>
+          <div id="skyline-stage" class="skyline-stage" role="group" aria-label="3D multi-week load chart"></div>
+        </div>
+
+        <!-- Active Week Cards + Inline Step Customizer -->
+        <div class="week-and-editor">
+          <div id="week-cards" class="week-cards"></div>
+
+          <aside class="customizer" aria-label="Inline workout customizer">
+            <div class="customizer-head">
+              <h3>Customize Selected Workout</h3>
+              <span class="mono" style="font-size:0.7rem;color:var(--volt);">LIVE SYNC</span>
+            </div>
+            <div id="customizer-body" style="display:flex;flex-direction:column;gap:12px;"></div>
+          </aside>
+        </div>
+
+        <!-- Output Panel -->
+        <div class="output-panel">
+          <div class="output-top">
+            <div class="tab-row" role="tablist" aria-label="Export format">
+              <button type="button" class="out-tab" data-out-tab="prompt" role="tab" aria-selected="true">AI Coach MCP Prompt</button>
+              <button type="button" class="out-tab" data-out-tab="json-single" role="tab" aria-selected="false">Selected Workout JSON</button>
+              <button type="button" class="out-tab" data-out-tab="json-week" role="tab" aria-selected="false">Active Week Bulk JSON</button>
+              <button type="button" class="out-tab" data-out-tab="json-block" role="tab" aria-selected="false">Full Block Bulk JSON</button>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button id="download-btn" type="button" class="btn btn-glass btn-sm" style="display:none;">Download JSON</button>
+              <button id="copy-btn" type="button" class="btn btn-volt btn-sm">Copy</button>
+            </div>
+          </div>
+          <pre id="output-code" class="code-view"></pre>
+          <div class="output-foot">
+            <span id="output-foot-txt"></span>
+            <span>Every workout matches <code>make_payload()</code></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Philosophy Explorer -->
+    <section id="philosophies" class="band">
+      <div class="wrap">
+        <div class="band-head">
+          <div>
+            <h2>7 Training Philosophies</h2>
+            <p class="band-sub">Original educational summaries—pick any methodology to reshape your multi-week block immediately.</p>
+          </div>
+        </div>
+
+        <div class="phil-layout">
+          <div id="phil-nav" class="phil-nav" role="tablist" aria-label="Running philosophies"></div>
+          <article class="layer-card" role="tabpanel">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start;">
               <div>
-                <div class="subhead">Core Principles</div>
-                <ul id="phil-principles" class="principles"></ul>
+                <h3 id="phil-name" style="font-size:1.35rem;margin-bottom:6px;">Jack Daniels (VDOT)</h3>
+                <p id="phil-summary" style="color:var(--ink-2);font-size:0.92rem;max-width:56ch;"></p>
+              </div>
+              <button id="use-phil-btn" type="button" class="btn btn-volt btn-sm">Open in Block Studio ↑</button>
+            </div>
+
+            <div class="phil-cols">
+              <div>
+                <div class="field-lbl" style="margin-bottom:10px;">Core Principles</div>
+                <ul id="phil-principles" class="principle-items"></ul>
               </div>
               <div>
-                <div class="subhead">Typical Intensity Split</div>
+                <div class="field-lbl">Intensity Distribution</div>
                 <div class="dist-bar" aria-hidden="true">
-                  <div id="seg-easy" class="dist-seg easy"></div>
-                  <div id="seg-moderate" class="dist-seg moderate"></div>
-                  <div id="seg-hard" class="dist-seg hard"></div>
+                  <div id="p-seg-easy" class="dist-seg easy"></div>
+                  <div id="p-seg-mod" class="dist-seg moderate"></div>
+                  <div id="p-seg-hard" class="dist-seg hard"></div>
                 </div>
-                <div class="dist-legend tabular">
-                  <span id="leg-easy"></span>
-                  <span id="leg-moderate"></span>
-                  <span id="leg-hard"></span>
-                </div>
+                <p id="p-leg" class="mono" style="font-size:0.74rem;color:var(--ink-2);margin-bottom:16px;"></p>
 
-                <div class="subhead">Signature Sessions</div>
-                <div id="phil-signatures" class="chip-row"></div>
+                <div class="field-lbl">Signature Sessions</div>
+                <div id="phil-chips" class="chip-set"></div>
               </div>
             </div>
           </article>
@@ -331,99 +435,76 @@
       </div>
     </section>
 
-    <!-- CLI & Setup Split -->
-    <section id="setup" class="section">
-      <div class="container">
-        <div class="section-top">
+    <!-- CLI & MCP Setup + Roadmap -->
+    <section id="cli" class="band">
+      <div class="wrap">
+        <div class="band-head">
           <div>
-            <h2>Install, Authenticate &amp; Run Offline CLI Tools</h2>
-            <p class="section-desc">
-              Use local MFA login on your laptop, <code>GARTH_TOKEN</code> in cloud projects, or run <code>validate</code> and <code>zones</code> completely offline.
-            </p>
+            <h2>CLI, Profile Sync &amp; MCP Server</h2>
+            <p class="band-sub">Run locally on your laptop or headless in the cloud with <code>GARTH_TOKEN</code>.</p>
           </div>
         </div>
 
-        <div class="setup-split">
-          <div class="setup-block">
-            <h3>1. Install &amp; Authenticate</h3>
-            <p>Install in a clean virtualenv (Python 3.10–3.13) and log in via terminal with hidden password + MFA.</p>
-            <pre class="term-box"><code>git clone https://github.com/Danish-588/open-garmin-coach.git
-cd open-garmin-coach
-python -m venv .venv &amp;&amp; source .venv/bin/activate
-pip install -e .
+        <div class="cli-grid" style="margin-bottom:44px;">
+          <div class="layer-card">
+            <h3>1. Install, Login &amp; Export Your Profile</h3>
+            <p style="font-size:0.86rem;color:var(--ink-2);margin-top:4px;">Never paste passwords in chat—authenticate via terminal MFA or cloud token.</p>
+            <pre class="term"><code>pip install -e .
 
-# Local laptop (saves tokens to ~/.garth)
+# Authenticate locally with hidden password + MFA
 open-garmin-coach login
 
-# Cloud / headless (prints GARTH_TOKEN for secret env var)
-open-garmin-coach login --export-token</code></pre>
+# Export your Garmin VO2max, HR, PRs &amp; history for this web app
+open-garmin-coach profile --days 28 --out my-profile.json</code></pre>
           </div>
 
-          <div class="setup-block">
-            <h3>2. Offline CLI &amp; Live Zone Command</h3>
-            <p>Synced to your Studio inputs above—calculate zones or validate downloaded JSON before pushing to Garmin.</p>
-            <pre id="live-cli-zones" class="term-box"></pre>
+          <div class="layer-card">
+            <h3>2. Offline Validation, Zones &amp; MCP Config</h3>
+            <p style="font-size:0.86rem;color:var(--ink-2);margin-top:4px;">Validate downloaded multi-week blocks locally before pushing to Garmin Connect.</p>
+            <pre class="term"><code># Validate a downloaded multi-week block offline
+open-garmin-coach validate open-garmin-coach-8wk-block.json
+
+# Compute zones from terminal
+open-garmin-coach zones -d 10k -t 45:00 --max-hr 190 --resting-hr 50</code></pre>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- Roadmap Ledger -->
-    <section id="roadmap" class="section">
-      <div class="container">
-        <div class="section-top">
+        <div class="band-head">
           <div>
-            <h2>Roadmap &amp; Community Ideas</h2>
-            <p class="section-desc">
-              Transparent engineering progress. Propose a training philosophy, vote on features, or open a PR.
-            </p>
+            <h2>Roadmap</h2>
+            <p class="band-sub">Shipped releases, upcoming milestones, and community ideas.</p>
           </div>
-
-          <div class="filter-pills" role="group" aria-label="Filter roadmap">
-            <button type="button" class="pill-btn" data-roadmap-filter="all" aria-pressed="true">All</button>
-            <button type="button" class="pill-btn" data-roadmap-filter="shipped" aria-pressed="false">Shipped</button>
-            <button type="button" class="pill-btn" data-roadmap-filter="planned" aria-pressed="false">Planned</button>
-            <button type="button" class="pill-btn" data-roadmap-filter="idea" aria-pressed="false">Ideas</button>
+          <div class="seg" role="group" aria-label="Filter roadmap">
+            <button type="button" data-rm-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-rm-filter="shipped" aria-pressed="false">Shipped</button>
+            <button type="button" data-rm-filter="planned" aria-pressed="false">Planned</button>
+            <button type="button" data-rm-filter="idea" aria-pressed="false">Ideas</button>
           </div>
         </div>
 
-        <div id="roadmap-list" class="roadmap-list"></div>
+        <div id="roadmap-rows" class="roadmap-rows"></div>
 
-        <div class="community-bar">
-          <p>
-            <strong>Building with open-garmin-coach?</strong> Share a running philosophy or suggest the next MCP tool.
+        <div class="layer-card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
+          <p style="font-size:0.9rem;color:var(--ink-2);">
+            <strong style="color:var(--ink-1);">Want a new training philosophy or MCP tool?</strong> Open an issue or pull request.
           </p>
-          <div class="topbar-right">
-            <a
-              class="btn btn-outline btn-sm"
-              href="https://github.com/Danish-588/open-garmin-coach/issues/new?template=training_philosophy.yml"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Propose a Philosophy
-            </a>
-            <a
-              class="btn btn-primary btn-sm"
-              href="https://github.com/Danish-588/open-garmin-coach/issues/new?template=feature_request.yml"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Request a Feature
-            </a>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn btn-glass btn-sm" href="https://github.com/Danish-588/open-garmin-coach/issues/new?template=training_philosophy.yml" target="_blank" rel="noopener noreferrer">Propose Philosophy</a>
+            <a class="btn btn-volt btn-sm" href="https://github.com/Danish-588/open-garmin-coach/issues/new?template=feature_request.yml" target="_blank" rel="noopener noreferrer">Request Feature</a>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-row">
+  <footer class="site-foot">
+    <div class="wrap foot-flex">
       <div>
         <strong>open-garmin-coach</strong> · Community fork of
         <a href="https://github.com/st3v/garmin-workouts-mcp" target="_blank" rel="noopener noreferrer">st3v/garmin-workouts-mcp</a>
         (MIT). Unofficial Garmin Connect integration; not affiliated with Garmin Ltd.
       </div>
-      <div class="footer-links">
+      <div class="foot-links">
         <a href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/Danish-588/open-garmin-coach/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
         <a href="https://github.com/Danish-588/open-garmin-coach/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a>

@@ -1,6 +1,6 @@
 /* ==========================================================================
-   open-garmin-coach — Interactive Watch Simulator, VDOT Engine & MCP Builder
-   Zero-build Vanilla JS · Mirrors garmin_workouts_mcp/zones.py & make_payload
+   open-garmin-coach — 3D Watch Telemetry, Athlete Profile & Multi-Week Studio
+   Zero-build Vanilla JS · Exact Daniels-Gilbert VDOT + make_payload schema
    ========================================================================== */
 
 (function (root) {
@@ -8,16 +8,79 @@
 
   const REPO_URL = "https://github.com/Danish-588/open-garmin-coach";
   const KM_PER_MILE = 1.609344;
+  const STORAGE_PROFILE_KEY = "ogc-athlete-profile-v1";
+  const STORAGE_THEME_KEY = "ogc-theme-v3";
 
-  const DISTANCES = {
-    "5k": { label: "5K", km: 5.0, defaultTime: "22:00", longFactor: 0.65 },
-    "10k": { label: "10K", km: 10.0, defaultTime: "45:00", longFactor: 0.78 },
-    half: { label: "Half", km: 21.0975, defaultTime: "1:40:00", longFactor: 0.9 },
-    marathon: { label: "Marathon", km: 42.195, defaultTime: "3:30:00", longFactor: 1.05 },
-    ultra50k: { label: "50K Ultra", km: 50.0, defaultTime: "5:05:00", longFactor: 1.2 },
+  const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  const DAY_LABELS = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
+  const SLOT_CYCLE = ["off", "easy", "quality", "long", "cross"];
+  const SLOT_LABELS = {
+    off: "Rest / Off",
+    easy: "Easy Run",
+    quality: "Key Quality",
+    long: "Long Run",
+    cross: "Cross-Train",
   };
 
-  // Same Daniels-Gilbert VDOT intensity fractions as garmin_workouts_mcp/zones.py
+  const SCHEDULE_PRESETS = {
+    balanced: {
+      label: "Balanced 5-Day",
+      days: {
+        mon: { slot: "off", maxMinutes: 0 },
+        tue: { slot: "quality", maxMinutes: 60 },
+        wed: { slot: "easy", maxMinutes: 45 },
+        thu: { slot: "quality", maxMinutes: 60 },
+        fri: { slot: "off", maxMinutes: 0 },
+        sat: { slot: "easy", maxMinutes: 50 },
+        sun: { slot: "long", maxMinutes: 110 },
+      },
+    },
+    busy_weekdays: {
+      label: "Busy Weekdays + Sat Long",
+      days: {
+        mon: { slot: "off", maxMinutes: 0 },
+        tue: { slot: "quality", maxMinutes: 40 },
+        wed: { slot: "off", maxMinutes: 0 },
+        thu: { slot: "easy", maxMinutes: 35 },
+        fri: { slot: "cross", maxMinutes: 40 },
+        sat: { slot: "long", maxMinutes: 120 },
+        sun: { slot: "easy", maxMinutes: 45 },
+      },
+    },
+    minimalist: {
+      label: "3-Day Minimalist",
+      days: {
+        mon: { slot: "off", maxMinutes: 0 },
+        tue: { slot: "quality", maxMinutes: 55 },
+        wed: { slot: "off", maxMinutes: 0 },
+        thu: { slot: "easy", maxMinutes: 45 },
+        fri: { slot: "off", maxMinutes: 0 },
+        sat: { slot: "off", maxMinutes: 0 },
+        sun: { slot: "long", maxMinutes: 100 },
+      },
+    },
+    high_volume: {
+      label: "6-Day High Volume",
+      days: {
+        mon: { slot: "easy", maxMinutes: 45 },
+        tue: { slot: "quality", maxMinutes: 70 },
+        wed: { slot: "easy", maxMinutes: 55 },
+        thu: { slot: "quality", maxMinutes: 70 },
+        fri: { slot: "easy", maxMinutes: 40 },
+        sat: { slot: "off", maxMinutes: 0 },
+        sun: { slot: "long", maxMinutes: 135 },
+      },
+    },
+  };
+
+  const DISTANCES = {
+    "5k": { label: "5K", km: 5.0, defaultTime: "22:00" },
+    "10k": { label: "10K", km: 10.0, defaultTime: "45:00" },
+    half: { label: "Half", km: 21.0975, defaultTime: "1:40:00" },
+    marathon: { label: "Marathon", km: 42.195, defaultTime: "3:30:00" },
+    ultra50k: { label: "50K Ultra", km: 50.0, defaultTime: "5:05:00" },
+  };
+
   const VDOT_BANDS = {
     easy: [0.65, 0.74],
     marathon: [0.79, 0.84],
@@ -27,15 +90,24 @@
   };
 
   const ZONE_COLORS = {
-    warmup: "#eab308",
-    easy: "#18b8a6",
+    warmup: "#facc15",
+    easy: "#22d3ee",
     marathon: "#38bdf8",
-    threshold: "#f59e0b",
-    interval: "#ef4444",
+    threshold: "#ff7a2f",
+    interval: "#ff3b5c",
     repetition: "#fb7185",
     recovery: "#64748b",
     rest: "#64748b",
     cooldown: "#60a5fa",
+    cross: "#34d399",
+  };
+
+  const PHASE_COLORS = {
+    Base: "var(--phase-base)",
+    Build: "var(--phase-build)",
+    Peak: "var(--phase-peak)",
+    Deload: "var(--phase-deload)",
+    Taper: "var(--phase-taper)",
   };
 
   const PHILOSOPHIES = {
@@ -47,8 +119,8 @@
       summary:
         "Purpose-driven training anchored to five physiological pace bands calibrated to current race fitness rather than wishful goal pace.",
       principles: [
-        "Every session targets a distinct physiological system: Easy (aerobic base), Marathon (steady stamina), Threshold (lactate clearance), Interval (VO2max), or Repetition (economy).",
-        "Cruise intervals break threshold work into repeatable 5–8 min segments with 60s jogs, accumulating threshold volume without excess fatigue.",
+        "Every session targets a distinct physiological system: Easy, Marathon, Threshold, Interval, or Repetition.",
+        "Cruise intervals break threshold work into repeatable 5–8 min segments with 60s jogs.",
         "Quality days are buffered by easy aerobic running so target paces stay crisp and repeatable.",
       ],
       intensity: { easy: 78, moderate: 14, hard: 8 },
@@ -79,7 +151,7 @@
       principles: [
         "Prioritizes consistent weekly rhythm and gradual long-run buildup over complex multi-zone interval math.",
         "Uses comfortable goal-pace runs to build confidence and fueling habits without excessive recovery cost.",
-        "Protects dedicated rest and cross-training days so newer or busy runners arrive healthy at the start line.",
+        "Protects dedicated rest and cross-training days so busy runners stay healthy and consistent.",
       ],
       intensity: { easy: 84, moderate: 12, hard: 4 },
       signatures: ["Conversational Long Run", "Goal-Pace Run", "Midweek Base", "Rest & Cross-Train"],
@@ -94,7 +166,7 @@
       principles: [
         "Roughly 80% of weekly time stays strictly conversational below ventilatory threshold.",
         "The remaining ~20% is deliberate high-intensity work (VO2max intervals, hills, or threshold sets).",
-        "Holding back on easy days unlocks higher sustainable volume and sharper quality days.",
+        "Holding back on easy days unlocks higher sustainable volume and sharper quality sessions.",
       ],
       intensity: { easy: 80, moderate: 6, hard: 14 },
       signatures: ["Strict Easy Aerobic", "6×3 min Intervals", "Easy + Strides", "Low-Intensity Long Run"],
@@ -107,7 +179,7 @@
       summary:
         "Simulates the final miles of a race through consistent weekly frequency, two midweek 'Something of Substance' days, and balanced long runs.",
       principles: [
-        "Distributes mileage evenly across 5–6 days so cumulative fatigue trains late-race resilience without marathon-length training runs.",
+        "Distributes mileage evenly so cumulative fatigue trains late-race resilience without marathon-length training runs.",
         "Centers the week on two SOS sessions: speed/strength repeats plus a sustained goal-pace tempo.",
         "Keeps weekend long runs proportional so athletes recover cleanly into the next training week.",
       ],
@@ -146,30 +218,67 @@
     },
   };
 
+  const SAMPLE_ATHLETE_PROFILE = {
+    schema_version: 1,
+    generated_at: "2026-05-01",
+    athlete: {
+      display_name: "demo_runner",
+      full_name: "Sample Runner (Demo)",
+      vo2max_running: 51.5,
+      vo2max_cycling: 49.0,
+      resting_hr: 48,
+      max_hr: 191,
+      weight_kg: 68.5,
+    },
+    personal_records: [
+      { label: "5K", time: "19:52" },
+      { label: "10K", time: "41:18" },
+      { label: "Half Marathon", time: "1:31:40" },
+    ],
+    history: {
+      window_days: 28,
+      total_activities: 19,
+      avg_weekly_run_km: 48.5,
+      longest_run_km: 22.4,
+      avg_run_pace_min_per_km: 5.18,
+      weekly_volume: [
+        { week_start: "W-4", distance_km: 41.2 },
+        { week_start: "W-3", distance_km: 46.8 },
+        { week_start: "W-2", distance_km: 54.5 },
+        { week_start: "W-1", distance_km: 51.5 },
+      ],
+      recent_activities: [
+        { name: "Sunday Long Run", sport: "running", date: "3d ago", distance_km: 22.4, duration_min: 118 },
+        { name: "4x6m Threshold Cruise", sport: "running", date: "5d ago", distance_km: 12.1, duration_min: 57 },
+        { name: "Easy Aerobic + Strides", sport: "running", date: "6d ago", distance_km: 9.4, duration_min: 49 },
+      ],
+    },
+  };
+
   const ROADMAP_ITEMS = [
     {
       status: "shipped",
-      title: "v0.8.0 · VDOT & HR zones tool + CLI",
+      title: "v0.9.0 · Garmin Athlete Profile, Readiness, PRs & Multi-Week Planner",
       description:
-        "Deterministic Daniels-Gilbert VDOT pace zones, equivalent race predictions, and Karvonen/%MaxHR zones exposed as calculate_training_zones MCP tool and open-garmin-coach zones CLI.",
+        "Added get_athlete_profile, get_training_readiness, get_personal_records, generate_training_block (1–16 weeks around custom weekly availability & blackout dates), plus open-garmin-coach profile CLI export.",
     },
     {
       status: "shipped",
-      title: "v0.8.0 · Update & unschedule workout tools",
+      title: "v0.8.0 · VDOT & HR zones engine + update/unschedule tools",
       description:
-        "Added update_workout (in-place PUT edits) and unschedule_workout (remove from calendar without deleting templates), plus offline open-garmin-coach validate CLI.",
+        "Deterministic Daniels-Gilbert VDOT & Karvonen HR zones (MCP + CLI), in-place update_workout, unschedule_workout, and offline open-garmin-coach validate CLI.",
     },
     {
       status: "shipped",
       title: "v0.7.0 · Bulk scheduling, descriptions & GARTH_TOKEN",
       description:
-        "FastMCP 4.x test suite, garth==0.6.3 pin, workout-level descriptions, interactive MFA login CLI, GARTH_TOKEN cloud auth, and rate-limited bulk_upload_and_schedule_workouts.",
+        "FastMCP 4.x test suite, garth==0.6.3 pin, workout-level descriptions, interactive MFA login CLI, GARTH_TOKEN cloud auth, and rate-limited bulk scheduling.",
     },
     {
       status: "planned",
       title: "Long-term garth auth replacement",
       description:
-        "Replace deprecated garth auth layer with a maintained Garmin Connect OAuth/SSO client before publishing to PyPI.",
+        "Replace deprecated garth auth layer with a maintained Garmin Connect OAuth/SSO client before PyPI publication.",
     },
     {
       status: "planned",
@@ -185,57 +294,47 @@
     },
     {
       status: "idea",
-      title: "Trail, hiking, Hyrox & strength libraries",
+      title: "Trail, hiking, Hyrox & strength exercise libraries",
       description:
-        "Expand verified Garmin sportType mappings and structured strength exercise step templates beyond running, cycling, and swimming.",
-    },
-    {
-      status: "idea",
-      title: "Adaptive calendar & recovery feedback",
-      description:
-        "Pair get_calendar and recent activity telemetry so AI coaches can automatically adjust upcoming workouts after high fatigue or travel.",
+        "Expand verified Garmin sportType mappings and structured strength step templates.",
     },
   ];
 
   // =========================================================================
-  // Daniels & Gilbert (1979) VDOT & Karvonen HR Math (mirrors zones.py)
+  // Daniels & Gilbert (1979) VDOT & Karvonen HR Math
   // =========================================================================
 
   function round2(n) {
     return Math.round(n * 100) / 100;
   }
 
-  function vo2Cost(velMPerMin) {
-    return -4.6 + 0.182258 * velMPerMin + 0.000104 * velMPerMin * velMPerMin;
+  function vo2Cost(v) {
+    return -4.6 + 0.182258 * v + 0.000104 * v * v;
   }
 
-  function percentVo2Max(durationMin) {
+  function percentVo2Max(tMin) {
     return (
       0.8 +
-      0.1894393 * Math.exp(-0.012778 * durationMin) +
-      0.2989558 * Math.exp(-0.1932605 * durationMin)
+      0.1894393 * Math.exp(-0.012778 * tMin) +
+      0.2989558 * Math.exp(-0.1932605 * tMin)
     );
   }
 
-  function velocityForVo2(targetVo2) {
+  function velocityForVo2(vo2) {
     const a = 0.000104;
     const b = 0.182258;
-    const c = -(4.6 + targetVo2);
+    const c = -(4.6 + vo2);
     return (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
   }
 
-  function predictRaceSeconds(vdot, distanceKm) {
-    let lo = (distanceKm / 0.45) * 60;
-    let hi = (distanceKm / 0.06) * 60;
+  function predictRaceSeconds(vdot, km) {
+    let lo = (km / 0.45) * 60;
+    let hi = (km / 0.06) * 60;
     for (let i = 0; i < 50; i += 1) {
       const mid = (lo + hi) / 2;
-      const durMin = mid / 60;
-      const vel = (distanceKm * 1000) / durMin;
-      if (vo2Cost(vel) / percentVo2Max(durMin) > vdot) {
-        lo = mid;
-      } else {
-        hi = mid;
-      }
+      const t = mid / 60;
+      if (vo2Cost((km * 1000) / t) / percentVo2Max(t) > vdot) lo = mid;
+      else hi = mid;
     }
     return Math.round((lo + hi) / 2);
   }
@@ -249,19 +348,17 @@
     if (!parts.every((p) => /^\d+$/.test(p))) return null;
     const nums = parts.map(Number);
     if (parts.length === 2) {
-      const [m, s] = nums;
-      if (s >= 60) return null;
-      return m * 60 + s;
+      if (nums[1] >= 60) return null;
+      return nums[0] * 60 + nums[1];
     }
-    const [h, m, s] = nums;
-    if (m >= 60 || s >= 60) return null;
-    return h * 3600 + m * 60 + s;
+    if (nums[1] >= 60 || nums[2] >= 60) return null;
+    return nums[0] * 3600 + nums[1] * 60 + nums[2];
   }
 
-  function formatDurationClock(totalSeconds) {
-    const h = Math.floor(totalSeconds / 3600);
-    const m = Math.floor((totalSeconds % 3600) / 60);
-    const s = totalSeconds % 60;
+  function formatClock(sec) {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
     if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
     return `${m}:${String(s).padStart(2, "0")}`;
   }
@@ -272,55 +369,48 @@
     return `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, "0")}`;
   }
 
-  function formatPaceRange(rangeMinPerKm, unit) {
-    const fast = Math.min(rangeMinPerKm[0], rangeMinPerKm[1]);
-    const slow = Math.max(rangeMinPerKm[0], rangeMinPerKm[1]);
+  function formatPaceRange(range, unit) {
+    const fast = Math.min(range[0], range[1]);
+    const slow = Math.max(range[0], range[1]);
     return `${formatPace(fast, unit)}–${formatPace(slow, unit)} ${unit === "mi" ? "/mi" : "/km"}`;
   }
 
-  function formatDurationMinutes(seconds) {
-    const mins = Math.round(seconds / 60);
-    if (mins < 60) return `${mins}m`;
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return m === 0 ? `${h}h` : `${h}h ${m}m`;
-  }
-
-  function calculateZones({ distanceKey, inputMode, inputValue, unit }) {
+  function calculateZones({ distanceKey, inputMode, inputValue, unit, vo2maxDirect }) {
     const dist = DISTANCES[distanceKey] || DISTANCES.marathon;
     let vdot;
 
-    if (inputMode === "easy") {
-      const sec = parseTimeToSeconds(inputValue);
+    if (inputMode === "vo2max") {
+      const v = Number(vo2maxDirect || inputValue);
+      if (!Number.isFinite(v) || v < 20 || v > 90) return null;
+      vdot = v;
+    } else if (inputMode === "easy") {
+      const sec = parseTimeToSeconds(String(inputValue));
       if (!sec || sec < 180 || sec > 900) return null;
-      const easyMidMinPerKm = unit === "mi" ? sec / 60 / KM_PER_MILE : sec / 60;
-      const easyVel = 1000 / easyMidMinPerKm;
-      vdot = vo2Cost(easyVel) / 0.695; // midpoint of Easy 0.65–0.74 VDOT band
+      const easyMid = unit === "mi" ? sec / 60 / KM_PER_MILE : sec / 60;
+      vdot = vo2Cost(1000 / easyMid) / 0.695;
     } else {
-      const totalSec = parseTimeToSeconds(inputValue);
-      if (!totalSec || totalSec < 600 || totalSec > 43200) return null;
-      const durMin = totalSec / 60;
-      const vel = (dist.km * 1000) / durMin;
-      vdot = vo2Cost(vel) / percentVo2Max(durMin);
+      const sec = parseTimeToSeconds(String(inputValue));
+      if (!sec || sec < 600 || sec > 43200) return null;
+      const t = sec / 60;
+      vdot = vo2Cost((dist.km * 1000) / t) / percentVo2Max(t);
     }
 
     if (!Number.isFinite(vdot) || vdot < 20 || vdot > 90) return null;
     const roundedVdot = Math.round(vdot * 10) / 10;
 
     const zones = { vdot: roundedVdot };
-    for (const [name, [lowFrac, highFrac]] of Object.entries(VDOT_BANDS)) {
-      const fast = round2(1000 / velocityForVo2(roundedVdot * highFrac));
-      const slow = round2(1000 / velocityForVo2(roundedVdot * lowFrac));
-      zones[name] = [fast, slow];
+    for (const [name, [lowF, highF]] of Object.entries(VDOT_BANDS)) {
+      zones[name] = [
+        round2(1000 / velocityForVo2(roundedVdot * highF)),
+        round2(1000 / velocityForVo2(roundedVdot * lowF)),
+      ];
     }
-
     zones.equivalentRaces = {
-      "5k": formatDurationClock(predictRaceSeconds(roundedVdot, 5.0)),
-      "10k": formatDurationClock(predictRaceSeconds(roundedVdot, 10.0)),
-      half: formatDurationClock(predictRaceSeconds(roundedVdot, 21.0975)),
-      marathon: formatDurationClock(predictRaceSeconds(roundedVdot, 42.195)),
+      "5k": formatClock(predictRaceSeconds(roundedVdot, 5.0)),
+      "10k": formatClock(predictRaceSeconds(roundedVdot, 10.0)),
+      half: formatClock(predictRaceSeconds(roundedVdot, 21.0975)),
+      marathon: formatClock(predictRaceSeconds(roundedVdot, 42.195)),
     };
-
     return zones;
   }
 
@@ -357,182 +447,8 @@
   }
 
   // =========================================================================
-  // Workout Step Builders (make_payload compatible)
+  // Schedule-First Multi-Week Block Engine (1–16 Weeks, Mirrors planner.py)
   // =========================================================================
-
-  function paceTarget(range) {
-    return { type: "pace", value: [round2(range[0]), round2(range[1])], unit: "min_per_km" };
-  }
-
-  function hrTarget(low, high) {
-    return { type: "heart rate", value: [low, high], unit: "bpm" };
-  }
-
-  function noTarget() {
-    return { type: "no target", value: null, unit: null };
-  }
-
-  function timeStep(stepName, stepType, seconds, target, stepDescription, zoneClass) {
-    return {
-      stepName,
-      stepDescription: stepDescription || stepName,
-      stepType,
-      endConditionType: "time",
-      stepDuration: seconds,
-      target,
-      _zone: zoneClass || stepType,
-    };
-  }
-
-  function distStep(stepName, stepType, distance, distanceUnit, target, stepDescription, zoneClass) {
-    return {
-      stepName,
-      stepDescription: stepDescription || stepName,
-      stepType,
-      endConditionType: "distance",
-      stepDistance: distance,
-      distanceUnit,
-      target,
-      _zone: zoneClass || stepType,
-    };
-  }
-
-  function repeatStep(iterations, steps) {
-    return {
-      stepName: `${iterations}x Repeat`,
-      stepType: "repeat",
-      numberOfIterations: iterations,
-      steps,
-    };
-  }
-
-  function sanitizeWorkoutForMCP(workout) {
-    function cleanStep(step) {
-      if (step.stepType === "repeat") {
-        return {
-          stepName: step.stepName,
-          stepType: "repeat",
-          numberOfIterations: step.numberOfIterations,
-          steps: step.steps.map(cleanStep),
-        };
-      }
-      const out = {
-        stepName: step.stepName,
-        stepDescription: step.stepDescription,
-        endConditionType: step.endConditionType,
-        stepType: step.stepType,
-        target: step.target,
-      };
-      if (step.endConditionType === "distance") {
-        out.stepDistance = step.stepDistance;
-        out.distanceUnit = step.distanceUnit;
-      } else {
-        out.stepDuration = step.stepDuration;
-      }
-      return out;
-    }
-
-    return {
-      name: workout.name,
-      description: workout.description,
-      type: "running",
-      steps: workout.steps.map(cleanStep),
-    };
-  }
-
-  function estimateStepSeconds(step, zones) {
-    if (step.stepType === "repeat") {
-      return step.numberOfIterations * step.steps.reduce((acc, s) => acc + estimateStepSeconds(s, zones), 0);
-    }
-    if (step.endConditionType === "time") return step.stepDuration;
-    const factor = step.distanceUnit === "km" ? 1000 : step.distanceUnit === "mile" ? 1609.344 : 1;
-    const meters = step.stepDistance * factor;
-    let minPerKm = (zones.easy[0] + zones.easy[1]) / 2;
-    if (step.target && step.target.type === "pace" && Array.isArray(step.target.value)) {
-      minPerKm = (step.target.value[0] + step.target.value[1]) / 2;
-    }
-    return Math.round((meters / 1000) * minPerKm * 60);
-  }
-
-  /**
-   * Unroll nested repeat groups into a linear array of watch-screen steps so users can
-   * step through every interval on the simulated watch face.
-   */
-  function flattenWatchSteps(steps, zones, unit) {
-    const out = [];
-    function formatTargetText(target) {
-      if (!target || target.type === "no target") return "No Target · Easy";
-      if (target.type === "pace") return formatPaceRange(target.value, unit);
-      if (target.type === "heart rate") return `${target.value[0]}–${target.value[1]} bpm`;
-      return target.type;
-    }
-    function formatPrimaryMeasure(s) {
-      if (s.endConditionType === "distance") return `${s.stepDistance} ${s.distanceUnit}`;
-      return formatDurationClock(s.stepDuration);
-    }
-
-    for (const step of steps) {
-      if (step.stepType === "repeat") {
-        for (let rep = 1; rep <= step.numberOfIterations; rep += 1) {
-          for (const child of step.steps) {
-            out.push({
-              title: child.stepName,
-              badge: `Rep ${rep}/${step.numberOfIterations} · ${child.stepType}`,
-              measure: formatPrimaryMeasure(child),
-              targetText: formatTargetText(child.target),
-              zone: child._zone || child.stepType,
-              seconds: estimateStepSeconds(child, zones),
-            });
-          }
-        }
-      } else {
-        out.push({
-          title: step.stepName,
-          badge: step.stepType,
-          measure: formatPrimaryMeasure(step),
-          targetText: formatTargetText(step.target),
-          zone: step._zone || step.stepType,
-          seconds: estimateStepSeconds(step, zones),
-        });
-      }
-    }
-    return out;
-  }
-
-  function summarizeStepLines(steps, unit) {
-    const fmtStep = (s) => {
-      const dur =
-        s.endConditionType === "distance"
-          ? `${s.stepDistance} ${s.distanceUnit}`
-          : s.stepDuration % 60 === 0 && s.stepDuration >= 60
-          ? `${s.stepDuration / 60} min`
-          : `${s.stepDuration}s`;
-      let tgt = "Easy";
-      if (s.target && s.target.type === "pace") tgt = formatPaceRange(s.target.value, unit);
-      else if (s.target && s.target.type === "heart rate") tgt = `${s.target.value[0]}–${s.target.value[1]} bpm`;
-      return { label: `${s.stepName} · ${dur}`, target: tgt };
-    };
-
-    const lines = [];
-    for (const s of steps) {
-      if (s.stepType === "repeat") {
-        const main = fmtStep(s.steps[0]);
-        const rec = s.steps[1];
-        const recTxt = rec
-          ? rec.endConditionType === "distance"
-            ? `${rec.stepDistance}${rec.distanceUnit}`
-            : `${rec.stepDuration}s`
-          : "";
-        lines.push({
-          label: `${s.numberOfIterations}× ${main.label}${recTxt ? ` / ${recTxt}` : ""}`,
-          target: main.target,
-        });
-      } else {
-        lines.push(fmtStep(s));
-      }
-    }
-    return lines;
-  }
 
   function nextMondayISO() {
     const now = new Date();
@@ -547,727 +463,1275 @@
     return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
   }
 
-  function generateSampleWeek({ philosophyId, distanceKey, zones, daysPerWeek, hrZones }) {
-    const dist = DISTANCES[distanceKey] || DISTANCES.marathon;
-    const lf = dist.longFactor;
-    const longMin = Math.round(90 * lf);
-    const medLongMin = Math.round(65 * lf);
-    const easyMin = Math.round(40 * Math.min(1.1, lf + 0.15));
-
-    const z2Hr = hrZones ? hrZones.zones[1].range : [128, 145];
-    const z4Hr = hrZones ? hrZones.zones[3].range : [158, 172];
-    const z1Hr = hrZones ? hrZones.zones[0].range : [120, 138];
-
-    const easyStrides = {
-      name: `${PHILOSOPHIES[philosophyId].shortName} — Easy + Strides`,
-      description:
-        "Relaxed aerobic base followed by 4 smooth 20s strides for cadence and neuromuscular pop.",
-      steps: [
-        timeStep("Easy Aerobic", "interval", easyMin * 60, paceTarget(zones.easy), "Conversational effort", "easy"),
-        repeatStep(4, [
-          timeStep("Stride", "interval", 20, paceTarget(zones.repetition || zones.interval), "Fast, smooth, relaxed form", "interval"),
-          timeStep("Walk/Jog Recovery", "recovery", 40, noTarget(), "Full recovery before next stride", "recovery"),
-        ]),
-      ],
-    };
-
-    const recoveryRun = {
-      name: "Recovery Shakeout",
-      description: "Gentle shakeout strictly for blood flow and recovery. Keep effort completely conversational.",
-      steps: [
-        timeStep("Easy Recovery", "recovery", 30 * 60, paceTarget(zones.easy), "Strictly easy effort", "easy"),
-      ],
-    };
-
-    const easyMidweek = {
-      name: "Aerobic Base Run",
-      description: "Steady aerobic mileage to reinforce endurance without accumulating heavy fatigue.",
-      steps: [
-        timeStep("Easy Run", "interval", (easyMin + 5) * 60, paceTarget(zones.easy), "Relaxed aerobic pace", "easy"),
-      ],
-    };
-
-    let qualityA;
-    let qualityB;
-    let longRun;
-
-    switch (philosophyId) {
-      case "daniels":
-        qualityA = {
-          name: "Daniels — Threshold Cruise Intervals",
-          description: "4×6 min at Threshold (T) pace with 60s jogs. Controlled 'comfortably hard' rhythm.",
-          steps: [
-            timeStep("Warm-up", "warmup", 12 * 60, paceTarget(zones.easy), "Easy jog + drills", "warmup"),
-            repeatStep(4, [
-              timeStep("Threshold Cruise", "interval", 6 * 60, paceTarget(zones.threshold), "Smooth T-pace rhythm", "threshold"),
-              timeStep("Jog Recovery", "recovery", 60, noTarget(), "Easy 60s float", "recovery"),
-            ]),
-            timeStep("Cool-down", "cooldown", 10 * 60, paceTarget(zones.easy), "Relaxed cooldown", "cooldown"),
-          ],
-        };
-        qualityB = {
-          name: "Daniels — VO2max Intervals",
-          description: "5×1000m at Interval (I) pace with 3-min jog recoveries to raise aerobic ceiling.",
-          steps: [
-            timeStep("Warm-up", "warmup", 12 * 60, paceTarget(zones.easy), "Easy jog + 2 strides", "warmup"),
-            repeatStep(5, [
-              distStep("VO2max 1000m", "interval", 1, "km", paceTarget(zones.interval), "Even I-pace splits", "interval"),
-              timeStep("Jog Recovery", "recovery", 180, noTarget(), "Easy jog recovery", "recovery"),
-            ]),
-            timeStep("Cool-down", "cooldown", 10 * 60, paceTarget(zones.easy), "Easy cooldown", "cooldown"),
-          ],
-        };
-        longRun = {
-          name: "Daniels — E/M Long Run",
-          description: "Aerobic long run finishing at steady Marathon (M) pace. Practice race fueling every 35–40 min.",
-          steps: [
-            timeStep("Easy Aerobic", "interval", Math.round(longMin * 0.72) * 60, paceTarget(zones.easy), "Relaxed E pace", "easy"),
-            timeStep("Marathon Finish", "interval", Math.round(longMin * 0.28) * 60, paceTarget(zones.marathon), "Steady M rhythm", "marathon"),
-          ],
-        };
-        break;
-
-      case "pfitzinger":
-        qualityA = {
-          name: "Pfitz — Lactate Threshold Tempo",
-          description: "Continuous lactate threshold tempo between easy warmup and cooldown.",
-          steps: [
-            timeStep("Warm-up", "warmup", 15 * 60, paceTarget(zones.easy), "Gradual aerobic warmup", "warmup"),
-            timeStep("LT Tempo", "interval", 24 * 60, paceTarget(zones.threshold), "Sustained threshold effort", "threshold"),
-            timeStep("Cool-down", "cooldown", 12 * 60, paceTarget(zones.easy), "Easy cooldown", "cooldown"),
-          ],
-        };
-        qualityB = {
-          name: "Pfitz — Midweek Medium-Long Run",
-          description: "Signature midweek aerobic stamina builder. Start easy and settle into steady aerobic rhythm.",
-          steps: [
-            timeStep("Aerobic Warm-in", "warmup", 15 * 60, paceTarget(zones.easy), "Settle in comfortably", "warmup"),
-            timeStep("Medium-Long Aerobic", "interval", Math.max(35, medLongMin - 15) * 60, paceTarget(zones.easy), "Steady aerobic endurance", "easy"),
-          ],
-        };
-        longRun = {
-          name: "Pfitz — Progressive Long Run",
-          description: "Long endurance run progressing smoothly into marathon pace over the closing quarter.",
-          steps: [
-            timeStep("Endurance Base", "interval", Math.round(longMin * 0.75) * 60, paceTarget(zones.easy), "Relaxed aerobic base", "easy"),
-            timeStep("Strong Finish", "interval", Math.round(longMin * 0.25) * 60, paceTarget(zones.marathon), "Controlled M finish", "marathon"),
-          ],
-        };
-        break;
-
-      case "higdon":
-        qualityA = {
-          name: "Higdon — Goal-Pace Run",
-          description: "Accessible midweek pace session to rehearse rhythm and fueling without redlining.",
-          steps: [
-            timeStep("Warm-up", "warmup", 10 * 60, paceTarget(zones.easy), "Easy warmup", "warmup"),
-            timeStep("Steady Goal Pace", "interval", 25 * 60, paceTarget(zones.marathon), "Relaxed race rhythm", "marathon"),
-            timeStep("Cool-down", "cooldown", 10 * 60, paceTarget(zones.easy), "Easy jog home", "cooldown"),
-          ],
-        };
-        qualityB = easyStrides;
-        longRun = {
-          name: "Higdon — Weekend Long Run",
-          description: "Unrushed conversational long run. Focus on hydration, fueling, and finishing strong.",
-          steps: [
-            timeStep("Long Easy Run", "interval", longMin * 60, paceTarget(zones.easy), "Conversational throughout", "easy"),
-          ],
-        };
-        break;
-
-      case "polarized":
-        qualityA = {
-          name: "80/20 — High-Intensity Intervals",
-          description: "Part of the 20% hard budget: 6×3 min crisp intervals with 2 min easy jog recoveries.",
-          steps: [
-            timeStep("Easy Warm-up", "warmup", 12 * 60, paceTarget(zones.easy), "Keep Zone 2 easy", "warmup"),
-            repeatStep(6, [
-              timeStep("Hard Interval", "interval", 3 * 60, paceTarget(zones.interval), "Strong VO2 effort", "interval"),
-              timeStep("Easy Recovery", "recovery", 2 * 60, noTarget(), "Drop HR fully", "recovery"),
-            ]),
-            timeStep("Easy Cool-down", "cooldown", 10 * 60, paceTarget(zones.easy), "Relaxed cooldown", "cooldown"),
-          ],
-        };
-        qualityB = {
-          name: "80/20 — Strict Low-Intensity Run",
-          description: "Part of the 80% easy budget. Avoid drifting into moderate gray-zone pace.",
-          steps: [
-            timeStep("Low-Intensity Aerobic", "interval", (easyMin + 10) * 60, paceTarget(zones.easy), "Strict easy discipline", "easy"),
-          ],
-        };
-        longRun = {
-          name: "80/20 — Easy Endurance Long Run",
-          description: "Pure low-intensity endurance volume to build aerobic efficiency while staying fresh.",
-          steps: [
-            timeStep("Easy Long Run", "interval", longMin * 60, paceTarget(zones.easy), "Strictly easy effort", "easy"),
-          ],
-        };
-        break;
-
-      case "hansons":
-        qualityA = {
-          name: "Hanson's — SOS Speed / Strength",
-          description: "Midweek SOS #1: 6×800m repeats with 400m easy jog recovery for speed-endurance.",
-          steps: [
-            timeStep("Warm-up", "warmup", 12 * 60, paceTarget(zones.easy), "Easy warmup", "warmup"),
-            repeatStep(6, [
-              distStep("SOS 800m", "interval", 800, "m", paceTarget(zones.interval), "Even splits across reps", "interval"),
-              distStep("400m Jog", "recovery", 400, "m", noTarget(), "Relaxed recovery jog", "recovery"),
-            ]),
-            timeStep("Cool-down", "cooldown", 10 * 60, paceTarget(zones.easy), "Easy cooldown", "cooldown"),
-          ],
-        };
-        qualityB = {
-          name: "Hanson's — SOS Goal-Pace Tempo",
-          description: "Midweek SOS #2: Sustained goal-pace tempo to lock in race economy on tired legs.",
-          steps: [
-            timeStep("Warm-up", "warmup", 10 * 60, paceTarget(zones.easy), "Easy warmup", "warmup"),
-            distStep("Goal-Pace Tempo", "interval", Math.max(5, Math.round(8 * lf)), "km", paceTarget(zones.marathon), "Steady goal race pace", "marathon"),
-            timeStep("Cool-down", "cooldown", 10 * 60, paceTarget(zones.easy), "Easy cooldown", "cooldown"),
-          ],
-        };
-        longRun = {
-          name: "Hanson's — Cumulative-Fatigue Long Run",
-          description: "Balanced long run on pre-fatigued legs. Stay steady and fuel every 35 min.",
-          steps: [
-            timeStep("Steady Long Run", "interval", Math.min(145, longMin) * 60, paceTarget(zones.easy), "Controlled aerobic effort", "easy"),
-          ],
-        };
-        break;
-
-      case "norwegian":
-        qualityA = {
-          name: "Norwegian — 5×6 min Sub-Threshold",
-          description: "Controlled sub-threshold repeats with 60s easy rest. Finish feeling like you could do one more rep.",
-          steps: [
-            timeStep("Warm-up", "warmup", 12 * 60, paceTarget(zones.easy), "Relaxed warmup", "warmup"),
-            repeatStep(5, [
-              timeStep("Sub-Threshold 6m", "interval", 6 * 60, paceTarget(zones.threshold), "Controlled below LT2", "threshold"),
-              timeStep("Easy Rest", "recovery", 60, noTarget(), "Relaxed 60s float", "recovery"),
-            ]),
-            timeStep("Cool-down", "cooldown", 10 * 60, paceTarget(zones.easy), "Easy cooldown", "cooldown"),
-          ],
-        };
-        qualityB = {
-          name: "Norwegian — 10×3 min Controlled T",
-          description: "High-volume, low-strain threshold reps with crisp 45s recoveries. Prioritize smooth form.",
-          steps: [
-            timeStep("Warm-up", "warmup", 12 * 60, paceTarget(zones.easy), "Easy warmup", "warmup"),
-            repeatStep(10, [
-              timeStep("Controlled T 3m", "interval", 3 * 60, paceTarget(zones.threshold), "Stay strictly controlled", "threshold"),
-              timeStep("Short Recovery", "recovery", 45, noTarget(), "45s easy float", "recovery"),
-            ]),
-            timeStep("Cool-down", "cooldown", 10 * 60, paceTarget(zones.easy), "Relaxed cooldown", "cooldown"),
-          ],
-        };
-        longRun = {
-          name: "Norwegian — Relaxed Aerobic Long Run",
-          description: "Steady aerobic endurance run keeping heart rate and perceived effort relaxed.",
-          steps: [
-            timeStep("Aerobic Long Run", "interval", longMin * 60, paceTarget(zones.easy), "Relaxed aerobic volume", "easy"),
-          ],
-        };
-        break;
-
-      case "trail":
-      default:
-        qualityA = {
-          name: "Trail — HR-Guided Uphill Repeats",
-          description: "6×3 min steady uphill climbs guided by heart rate rather than flat pace. Jog or hike easily back down.",
-          steps: [
-            timeStep("Trail Warm-up", "warmup", 12 * 60, hrTarget(z2Hr[0], z2Hr[1]), "Relaxed Zone 2 warmup", "warmup"),
-            repeatStep(6, [
-              timeStep("Uphill Climb", "interval", 3 * 60, hrTarget(z4Hr[0], z4Hr[1]), "Strong uphill climbing effort", "threshold"),
-              timeStep("Downhill Recovery", "recovery", 2 * 60, hrTarget(z1Hr[0], z1Hr[1]), "Controlled downhill recovery", "recovery"),
-            ]),
-            timeStep("Cool-down", "cooldown", 10 * 60, hrTarget(z1Hr[0], z1Hr[1]), "Easy trail cooldown", "cooldown"),
-          ],
-        };
-        qualityB = {
-          name: "Trail — Rolling Time-on-Feet",
-          description: "Steady Zone 2 trail effort. Power-hike steep grades to keep heart rate even.",
-          steps: [
-            timeStep("Zone 2 Trail Run", "interval", (easyMin + 15) * 60, hrTarget(z2Hr[0], z2Hr[1]), "Effort-based trail pacing", "easy"),
-          ],
-        };
-        longRun = {
-          name: "Trail — Long Endurance + Fueling",
-          description: "Extended time-on-feet session. Practice 60g carbs/hr, electrolytes, and steady Zone 2 climbing.",
-          steps: [
-            timeStep("Endurance Time-on-Feet", "interval", Math.round(longMin * 1.15) * 60, hrTarget(z2Hr[0], z2Hr[1]), "Even effort across terrain", "easy"),
-          ],
-        };
-        break;
+  function phaseForWeek(weekIndex, totalWeeks, deloadEvery) {
+    if (totalWeeks === 1) return { phase: "Build", mult: 1.0 };
+    const taperWeeks = totalWeeks >= 8 ? 2 : totalWeeks >= 4 ? 1 : 0;
+    if (weekIndex >= totalWeeks - taperWeeks) {
+      const rem = totalWeeks - weekIndex;
+      return { phase: "Taper", mult: rem === 1 ? 0.65 : 0.82 };
     }
-
-    const templates = {
-      3: { 1: qualityA, 3: easyStrides, 6: longRun },
-      4: { 1: qualityA, 3: easyStrides, 4: qualityB, 6: longRun },
-      5: { 1: qualityA, 2: recoveryRun, 3: qualityB, 5: easyStrides, 6: longRun },
-      6: { 0: easyMidweek, 1: qualityA, 2: recoveryRun, 3: qualityB, 5: easyStrides, 6: longRun },
-      7: { 0: easyMidweek, 1: qualityA, 2: recoveryRun, 3: qualityB, 4: recoveryRun, 5: easyStrides, 6: longRun },
-    };
-
-    const chosen = templates[daysPerWeek] || templates[5];
-    const startMonday = nextMondayISO();
-    const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-    return dayNames.map((dayName, idx) => {
-      const date = addDaysISO(startMonday, idx);
-      const raw = chosen[idx] || null;
-      if (!raw) return { dayName, date, isRest: true, workout: null, mcpWorkout: null };
-      const totalSeconds = raw.steps.reduce((acc, s) => acc + estimateStepSeconds(s, zones), 0);
-      return {
-        dayName,
-        date,
-        isRest: false,
-        workout: raw,
-        mcpWorkout: sanitizeWorkoutForMCP(raw),
-        totalSeconds,
-      };
-    });
+    if (deloadEvery >= 3 && weekIndex > 0 && (weekIndex + 1) % deloadEvery === 0) {
+      return { phase: "Deload", mult: 0.78 };
+    }
+    const progress = weekIndex / Math.max(1, totalWeeks - taperWeeks - 1);
+    const mult = round2(0.85 + 0.3 * progress);
+    const phase = progress < 0.35 ? "Base" : progress < 0.75 ? "Build" : "Peak";
+    return { phase, mult };
   }
 
-  function buildMcpPrompt({ philosophyId, distanceKey, zones, daysPerWeek, unit, week, hrZones }) {
-    const phil = PHILOSOPHIES[philosophyId];
-    const dist = DISTANCES[distanceKey];
-    const activeNames = week
-      .filter((d) => !d.isRest)
-      .map((d) => `  - ${d.dayName} (${d.date}): ${d.workout.name}`)
-      .join("\n");
-
-    const lines = [
-      `You are my running coach connected to the open-garmin-coach MCP server.`,
-      `Design, upload, and schedule a structured training week following ${phil.name} for a ${dist.label} (${daysPerWeek} run days/week), starting Monday ${week[0].date}.`,
-      ``,
-      `Calculated Fitness & Pace Zones (VDOT ${zones.vdot}):`,
-      `- Easy (E): ${formatPaceRange(zones.easy, unit)} (json: [${zones.easy[0]}, ${zones.easy[1]}] min_per_km)`,
-      `- Marathon (M): ${formatPaceRange(zones.marathon, unit)} (json: [${zones.marathon[0]}, ${zones.marathon[1]}] min_per_km)`,
-      `- Threshold (T): ${formatPaceRange(zones.threshold, unit)} (json: [${zones.threshold[0]}, ${zones.threshold[1]}] min_per_km)`,
-      `- Interval (I): ${formatPaceRange(zones.interval, unit)} (json: [${zones.interval[0]}, ${zones.interval[1]}] min_per_km)`,
-      `- Repetition (R): ${formatPaceRange(zones.repetition, unit)} (json: [${zones.repetition[0]}, ${zones.repetition[1]}] min_per_km)`,
-    ];
-
-    if (hrZones) {
-      lines.push(
-        `- Heart Rate (${hrZones.method}): ` +
-          hrZones.zones.map((z) => `${z.id} ${z.range[0]}–${z.range[1]}`).join(" · ") +
-          ` bpm`
-      );
-    }
-
-    lines.push(
-      ``,
-      `Planned Week:`,
-      activeNames,
-      ``,
-      `Execution Rules:`,
-      `1. Optionally verify or refine zones via \`calculate_training_zones\`.`,
-      `2. Include a workout-level "description" on every session (fueling cues, effort notes, logistics).`,
-      `3. Use "type": "running" and decimal min_per_km values for pace targets (or "heart rate" in bpm for trail climbs).`,
-      `4. Upload and schedule the full week in one call using \`bulk_upload_and_schedule_workouts\` with \`delay_seconds=1.0\`.`,
-      `5. Return every \`workoutId\`, \`workoutScheduleId\`, and any partial failure so I can inspect or reschedule.`
-    );
-    return lines.join("\n");
+  function paceTarget(range) {
+    return { type: "pace", value: [round2(range[0]), round2(range[1])], unit: "min_per_km" };
   }
 
-  function buildBulkPayload(week) {
+  function hrTarget(range) {
+    return { type: "heart rate", value: [Math.round(range[0]), Math.round(range[1])], unit: "bpm" };
+  }
+
+  function noTarget() {
+    return { type: "no target", value: null, unit: null };
+  }
+
+  function timeStep(stepName, stepType, seconds, target, stepDescription, zone) {
     return {
-      items: week
-        .filter((d) => !d.isRest)
-        .map((d) => ({ workout: d.mcpWorkout, date: d.date })),
+      stepName,
+      stepDescription: stepDescription || stepName,
+      endConditionType: "time",
+      stepDuration: seconds,
+      stepType,
+      target,
+      _zone: zone || stepType,
+    };
+  }
+
+  function repeatStep(iterations, steps) {
+    return {
+      stepName: `${iterations}x Repeat`,
+      stepType: "repeat",
+      numberOfIterations: iterations,
+      steps,
+    };
+  }
+
+  function sanitizeWorkoutForMCP(workout) {
+    function clean(s) {
+      if (s.stepType === "repeat") {
+        return {
+          stepName: s.stepName,
+          stepType: "repeat",
+          numberOfIterations: s.numberOfIterations,
+          steps: s.steps.map(clean),
+        };
+      }
+      const out = {
+        stepName: s.stepName,
+        stepDescription: s.stepDescription || s.stepName,
+        endConditionType: s.endConditionType || "time",
+        stepType: s.stepType,
+        target: s.target,
+      };
+      if (out.endConditionType === "distance") {
+        out.stepDistance = s.stepDistance;
+        out.distanceUnit = s.distanceUnit;
+      } else {
+        out.stepDuration = Math.max(10, Number(s.stepDuration) || 60);
+      }
+      return out;
+    }
+
+    return {
+      name: workout.name,
+      description: workout.description,
+      type: workout.type || "running",
+      steps: workout.steps.map(clean),
+    };
+  }
+
+  function estimateStepSeconds(step, zones) {
+    if (step.stepType === "repeat") {
+      return step.numberOfIterations * step.steps.reduce((a, s) => a + estimateStepSeconds(s, zones), 0);
+    }
+    if (step.endConditionType !== "distance") return Number(step.stepDuration) || 0;
+    const factor = step.distanceUnit === "km" ? 1000 : step.distanceUnit === "mile" ? 1609.344 : 1;
+    const meters = (Number(step.stepDistance) || 0) * factor;
+    let mpk = (zones.easy[0] + zones.easy[1]) / 2;
+    if (step.target && step.target.type === "pace" && Array.isArray(step.target.value)) {
+      mpk = (step.target.value[0] + step.target.value[1]) / 2;
+    }
+    return Math.round((meters / 1000) * mpk * 60);
+  }
+
+  function buildSession({ slot, maxMinutes, phase, mult, weekNum, qualityIdx, philosophyId, zones, hrZones }) {
+    const preferHr = philosophyId === "trail" && Boolean(hrZones);
+    const easyT = () => (preferHr ? hrTarget(hrZones.zones[1].range) : paceTarget(zones.easy));
+    const marT = () => (preferHr ? hrTarget(hrZones.zones[2].range) : paceTarget(zones.marathon));
+    const thrT = () => (preferHr ? hrTarget(hrZones.zones[3].range) : paceTarget(zones.threshold));
+    const intT = () => (preferHr ? hrTarget(hrZones.zones[4].range) : paceTarget(zones.interval));
+
+    const cap = Math.max(20, Number(maxMinutes) || 45);
+    const mins = Math.max(20, Math.min(cap, Math.round(cap * Math.min(1.0, mult))));
+
+    if (slot === "cross") {
+      return {
+        name: `W${String(weekNum).padStart(2, "0")} · Aerobic Cross-Train`,
+        description: `${phase} phase low-impact aerobic conditioning (${mins} min) fitted to your ${cap}m window.`,
+        type: "cardio",
+        steps: [timeStep("Aerobic Cross-Train", "interval", mins * 60, preferHr ? easyT() : noTarget(), "Steady conversational cross-training", "cross")],
+      };
+    }
+
+    if (slot === "easy") {
+      if (phase !== "Deload" && phase !== "Taper" && mins >= 35) {
+        const mainM = Math.max(20, mins - 5);
+        return {
+          name: `W${String(weekNum).padStart(2, "0")} · Easy Aerobic + Strides`,
+          description: `${phase} phase easy run (${mainM}m) + 4×20s relaxed strides for cadence & economy.`,
+          type: "running",
+          steps: [
+            timeStep("Easy Aerobic", "interval", mainM * 60, easyT(), "Strictly conversational", "easy"),
+            repeatStep(4, [
+              timeStep("Stride", "interval", 20, preferHr ? noTarget() : paceTarget(zones.repetition), "Fast, smooth, relaxed form", "interval"),
+              timeStep("Walk/Jog Recovery", "recovery", 40, noTarget(), "Full recovery", "recovery"),
+            ]),
+          ],
+        };
+      }
+      return {
+        name: `W${String(weekNum).padStart(2, "0")} · Easy Recovery Run`,
+        description: `${phase} phase recovery run capped at ${mins} min. Keep effort light and conversational.`,
+        type: "running",
+        steps: [timeStep("Easy Run", "interval", mins * 60, easyT(), "Conversational effort", "easy")],
+      };
+    }
+
+    if (slot === "long") {
+      const progressive =
+        (phase === "Build" || phase === "Peak") &&
+        mins >= 70 &&
+        ["daniels", "pfitzinger", "hansons"].includes(philosophyId);
+      if (progressive) {
+        const finishM = Math.max(15, Math.round(mins * 0.25));
+        const baseM = Math.max(30, mins - finishM);
+        return {
+          name: `W${String(weekNum).padStart(2, "0")} · Progressive Long Run`,
+          description: `${phase} phase long run (${baseM}m easy + ${finishM}m steady M finish). Practice 60g carbs/hr fueling.`,
+          type: "running",
+          steps: [
+            timeStep("Endurance Base", "interval", baseM * 60, easyT(), "Relaxed aerobic rhythm", "easy"),
+            timeStep("Marathon Finish", "interval", finishM * 60, marT(), "Lock into steady goal pace", "marathon"),
+          ],
+        };
+      }
+      return {
+        name: `W${String(weekNum).padStart(2, "0")} · Endurance Long Run`,
+        description: `${phase} phase time-on-feet long run (${mins} min). Fuel every 35–40 min and finish strong.`,
+        type: "running",
+        steps: [timeStep("Long Aerobic", "interval", mins * 60, easyT(), "Conversational endurance", "easy")],
+      };
+    }
+
+    // Quality workout tailored to cap & philosophy
+    const wu = mins >= 40 ? 10 : 8;
+    const cd = mins >= 40 ? 8 : 6;
+    const workBudget = Math.max(12, mins - wu - cd);
+
+    if (philosophyId === "pfitzinger" && qualityIdx % 2 === 0) {
+      const tempo = Math.max(12, Math.min(32, workBudget));
+      return {
+        name: `W${String(weekNum).padStart(2, "0")} · ${tempo}m Lactate Threshold`,
+        description: `${phase} phase continuous LT tempo (${tempo}m) fitted cleanly into your ${cap}m window.`,
+        type: "running",
+        steps: [
+          timeStep("Warm-up", "warmup", wu * 60, easyT(), "Gradual warmup", "warmup"),
+          timeStep("LT Tempo", "interval", tempo * 60, thrT(), "Sustained threshold rhythm", "threshold"),
+          timeStep("Cool-down", "cooldown", cd * 60, easyT(), "Easy cooldown", "cooldown"),
+        ],
+      };
+    }
+
+    if (philosophyId === "norwegian" || (qualityIdx % 2 === 0 && phase !== "Peak")) {
+      const repM = workBudget >= 28 ? 6 : 4;
+      const reps = Math.max(2, Math.min(6, Math.floor(workBudget / (repM + 1))));
+      return {
+        name: `W${String(weekNum).padStart(2, "0")} · ${reps}×${repM}m Threshold Cruise`,
+        description: `${phase} phase (${PHILOSOPHIES[philosophyId].shortName}): ${reps}×${repM}m controlled Threshold with 60s jogs.`,
+        type: "running",
+        steps: [
+          timeStep("Warm-up", "warmup", wu * 60, easyT(), "Easy jog + mobility", "warmup"),
+          repeatStep(reps, [
+            timeStep("Threshold Rep", "interval", repM * 60, thrT(), "Comfortably hard, controlled", "threshold"),
+            timeStep("Jog Recovery", "recovery", 60, noTarget(), "60s relaxed float", "recovery"),
+          ]),
+          timeStep("Cool-down", "cooldown", cd * 60, easyT(), "Relaxed cooldown", "cooldown"),
+        ],
+      };
+    }
+
+    const repM = 3;
+    const recM = 2;
+    const reps = Math.max(3, Math.min(7, Math.floor(workBudget / (repM + recM))));
+    const isTrail = philosophyId === "trail";
+    return {
+      name: `W${String(weekNum).padStart(2, "0")} · ${reps}×${repM}m ${isTrail ? "Hill Climbs" : "VO2max Intervals"}`,
+      description: `${phase} phase (${PHILOSOPHIES[philosophyId].shortName}): ${reps}×${repM}m ${
+        isTrail ? "uphill repeats by effort/HR" : "crisp VO2max repeats"
+      } with ${recM}m jogs.`,
+      type: "running",
+      steps: [
+        timeStep("Warm-up", "warmup", wu * 60, easyT(), "Easy jog + 2 strides", "warmup"),
+        repeatStep(reps, [
+          timeStep(isTrail ? "Uphill Climb" : "VO2max Rep", "interval", repM * 60, isTrail ? thrT() : intT(), "Strong even effort", isTrail ? "threshold" : "interval"),
+          timeStep("Easy Recovery", "recovery", recM * 60, noTarget(), "Drop HR smoothly", "recovery"),
+        ]),
+        timeStep("Cool-down", "cooldown", cd * 60, easyT(), "Easy cooldown", "cooldown"),
+      ],
+    };
+  }
+
+  function generateMultiWeekBlock({
+    philosophyId,
+    zones,
+    hrZones,
+    weeksCount,
+    startDate,
+    availability,
+    blackoutDates,
+    deloadEvery,
+    customWorkouts,
+  }) {
+    const start = startDate || nextMondayISO();
+    const blackoutSet = new Set(
+      (blackoutDates || [])
+        .map((s) => s.trim())
+        .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s))
+    );
+
+    const weeks = [];
+    for (let w = 0; w < weeksCount; w += 1) {
+      const { phase, mult } = phaseForWeek(w, weeksCount, deloadEvery);
+      const weekStart = addDaysISO(start, w * 7);
+      let qualityIdx = 0;
+      let weekSeconds = 0;
+      let activeDays = 0;
+      const days = [];
+
+      for (let d = 0; d < 7; d += 1) {
+        const iso = addDaysISO(weekStart, d);
+        const dt = new Date(`${iso}T12:00:00`);
+        const weekdayIdx = (dt.getDay() + 6) % 7; // Mon=0..Sun=6
+        const dayKey = DAY_KEYS[weekdayIdx];
+        const cfg = availability[dayKey] || { slot: "off", maxMinutes: 0 };
+
+        if (blackoutSet.has(iso)) {
+          days.push({ date: iso, dayKey, dayLabel: DAY_LABELS[dayKey], isRest: true, isBlackout: true, workout: null, mcpWorkout: null, totalSeconds: 0 });
+          continue;
+        }
+        if (cfg.slot === "off") {
+          days.push({ date: iso, dayKey, dayLabel: DAY_LABELS[dayKey], isRest: true, isBlackout: false, workout: null, mcpWorkout: null, totalSeconds: 0 });
+          continue;
+        }
+
+        const override = customWorkouts && customWorkouts[iso];
+        const workout = override
+          ? override
+          : buildSession({
+              slot: cfg.slot,
+              maxMinutes: cfg.maxMinutes,
+              phase,
+              mult,
+              weekNum: w + 1,
+              qualityIdx,
+              philosophyId,
+              zones,
+              hrZones,
+            });
+        if (cfg.slot === "quality") qualityIdx += 1;
+
+        const totalSeconds = workout.steps.reduce((acc, s) => acc + estimateStepSeconds(s, zones), 0);
+        weekSeconds += totalSeconds;
+        activeDays += 1;
+
+        days.push({
+          date: iso,
+          dayKey,
+          dayLabel: DAY_LABELS[dayKey],
+          slot: cfg.slot,
+          isRest: false,
+          isBlackout: false,
+          isCustomized: Boolean(override),
+          workout,
+          mcpWorkout: sanitizeWorkoutForMCP(workout),
+          totalSeconds,
+        });
+      }
+
+      weeks.push({
+        weekNumber: w + 1,
+        startDate: weekStart,
+        phase,
+        mult,
+        activeDays,
+        totalMinutes: Math.round(weekSeconds / 60),
+        days,
+      });
+    }
+
+    return weeks;
+  }
+
+  function flattenWatchSteps(steps, zones, unit) {
+    const out = [];
+    const fmtTarget = (t) => {
+      if (!t || t.type === "no target") return "No Target · Easy";
+      if (t.type === "pace") return formatPaceRange(t.value, unit);
+      if (t.type === "heart rate") return `${t.value[0]}–${t.value[1]} bpm`;
+      return t.type;
+    };
+    const fmtMeasure = (s) =>
+      s.endConditionType === "distance" ? `${s.stepDistance} ${s.distanceUnit}` : formatClock(s.stepDuration);
+
+    for (const s of steps) {
+      if (s.stepType === "repeat") {
+        for (let r = 1; r <= s.numberOfIterations; r += 1) {
+          for (const c of s.steps) {
+            out.push({
+              title: c.stepName,
+              badge: `Rep ${r}/${s.numberOfIterations} · ${c.stepType}`,
+              measure: fmtMeasure(c),
+              targetText: fmtTarget(c.target),
+              zone: c._zone || c.stepType,
+              seconds: estimateStepSeconds(c, zones),
+            });
+          }
+        }
+      } else {
+        out.push({
+          title: s.stepName,
+          badge: s.stepType,
+          measure: fmtMeasure(s),
+          targetText: fmtTarget(s.target),
+          zone: s._zone || s.stepType,
+          seconds: estimateStepSeconds(s, zones),
+        });
+      }
+    }
+    return out;
+  }
+
+  function summarizeStepLines(steps, unit) {
+    const fmt = (s) => {
+      const dur =
+        s.endConditionType === "distance"
+          ? `${s.stepDistance} ${s.distanceUnit}`
+          : s.stepDuration >= 60 && s.stepDuration % 60 === 0
+          ? `${s.stepDuration / 60}m`
+          : `${s.stepDuration}s`;
+      let tgt = "Easy";
+      if (s.target && s.target.type === "pace") tgt = formatPaceRange(s.target.value, unit);
+      else if (s.target && s.target.type === "heart rate") tgt = `${s.target.value[0]}–${s.target.value[1]} bpm`;
+      return { label: `${s.stepName} · ${dur}`, target: tgt };
+    };
+    const lines = [];
+    for (const s of steps) {
+      if (s.stepType === "repeat") {
+        const main = fmt(s.steps[0]);
+        const rec = s.steps[1];
+        const recTxt = rec ? (rec.stepDuration >= 60 ? `${Math.round(rec.stepDuration / 60)}m` : `${rec.stepDuration}s`) : "";
+        lines.push({ label: `${s.numberOfIterations}× ${main.label}${recTxt ? ` / ${recTxt}` : ""}`, target: main.target });
+      } else {
+        lines.push(fmt(s));
+      }
+    }
+    return lines;
+  }
+
+  function buildBulkPayloadFromWeeks(weeks) {
+    const items = [];
+    for (const wk of weeks) {
+      for (const day of wk.days) {
+        if (!day.isRest && day.mcpWorkout) {
+          items.push({ date: day.date, workout: day.mcpWorkout });
+        }
+      }
+    }
+    return { items, delay_seconds: 1.0 };
+  }
+
+  // Backwards-compatible helper for CI scripts
+  function generateSampleWeek({ philosophyId, distanceKey, zones, daysPerWeek }) {
+    const avail = JSON.parse(JSON.stringify(SCHEDULE_PRESETS.balanced.days));
+    const activeOrder = ["tue", "sun", "thu", "sat", "wed", "mon", "fri"];
+    DAY_KEYS.forEach((k) => {
+      avail[k].slot = "off";
+      avail[k].maxMinutes = 0;
+    });
+    activeOrder.slice(0, daysPerWeek || 5).forEach((k, idx) => {
+      avail[k].slot = idx === 1 ? "long" : idx === 0 || idx === 2 ? "quality" : "easy";
+      avail[k].maxMinutes = idx === 1 ? 105 : idx === 0 || idx === 2 ? 60 : 45;
+    });
+    const weeks = generateMultiWeekBlock({
+      philosophyId,
+      zones,
+      hrZones: null,
+      weeksCount: 1,
+      startDate: nextMondayISO(),
+      availability: avail,
+      blackoutDates: [],
+      deloadEvery: 4,
+      customWorkouts: {},
+    });
+    return weeks[0].days;
+  }
+
+  function buildBulkPayload(weekDays) {
+    return {
+      items: weekDays.filter((d) => !d.isRest).map((d) => ({ date: d.date, workout: d.mcpWorkout })),
       delay_seconds: 1.0,
     };
   }
 
-  // Export for Node.js + Python CI cross-validation
+  function buildMcpPrompt({ philosophyId, distanceKey, zones, hrZones, weeks, availability, blackoutDates, profile, unit }) {
+    const phil = PHILOSOPHIES[philosophyId];
+    const dist = DISTANCES[distanceKey];
+    const availSummary = DAY_KEYS.map((k) => {
+      const c = availability[k];
+      return `  - ${DAY_LABELS[k]}: ${SLOT_LABELS[c.slot]}${c.slot !== "off" ? ` (max ${c.maxMinutes} min)` : ""}`;
+    }).join("\n");
+
+    const lines = [
+      `You are my running coach connected to the open-garmin-coach MCP server.`,
+      `First call \`get_athlete_profile\` and \`get_training_readiness\` if live Garmin data is connected, then adapt and schedule a ${weeks.length}-week ${phil.name} training block for ${dist.label} starting ${weeks[0].startDate}.`,
+      ``,
+    ];
+
+    if (profile && profile.athlete) {
+      const a = profile.athlete;
+      const h = profile.history || {};
+      lines.push(
+        `Athlete Profile Context:`,
+        `- Name: ${a.full_name || a.display_name || "Athlete"}`,
+        `- Running VO2max: ${a.vo2max_running ?? "N/A"} | Resting HR: ${a.resting_hr ?? "N/A"} bpm | Max HR: ${a.max_hr ?? "N/A"} bpm`,
+        `- Recent 28d Running Volume: ${h.avg_weekly_run_km ?? "N/A"} km/wk | Longest Run: ${h.longest_run_km ?? "N/A"} km`,
+        ``
+      );
+    }
+
+    lines.push(
+      `Calculated Zones (VDOT ${zones.vdot}):`,
+      `- Easy (E): ${formatPaceRange(zones.easy, unit)} (json: [${zones.easy[0]}, ${zones.easy[1]}] min_per_km)`,
+      `- Marathon (M): ${formatPaceRange(zones.marathon, unit)} (json: [${zones.marathon[0]}, ${zones.marathon[1]}] min_per_km)`,
+      `- Threshold (T): ${formatPaceRange(zones.threshold, unit)} (json: [${zones.threshold[0]}, ${zones.threshold[1]}] min_per_km)`,
+      `- Interval (I): ${formatPaceRange(zones.interval, unit)} (json: [${zones.interval[0]}, ${zones.interval[1]}] min_per_km)`,
+      `- Repetition (R): ${formatPaceRange(zones.repetition, unit)} (json: [${zones.repetition[0]}, ${zones.repetition[1]}] min_per_km)`
+    );
+    if (hrZones) {
+      lines.push(`- HR (${hrZones.method}): ` + hrZones.zones.map((z) => `${z.id} ${z.range[0]}–${z.range[1]}`).join(" · ") + " bpm");
+    }
+
+    lines.push(
+      ``,
+      `My Weekly Schedule Constraints (DO NOT exceed per-day time caps):`,
+      availSummary
+    );
+    if (blackoutDates.length) {
+      lines.push(`Blackout Dates (skip workouts): ${blackoutDates.join(", ")}`);
+    }
+
+    lines.push(
+      ``,
+      `Block Phases (${weeks.length} weeks, ${buildBulkPayloadFromWeeks(weeks).items.length} workouts):`,
+      ...weeks.map((w) => `  - Week ${w.weekNumber} (${w.startDate}): ${w.phase} · ${w.activeDays} sessions · ~${w.totalMinutes} min`),
+      ``,
+      `Execution Instructions:`,
+      `1. Respect every per-day time cap and blackout date above.`,
+      `2. Include a concise workout-level "description" (fueling, effort cues) on every workout.`,
+      `3. Upload and schedule using \`bulk_upload_and_schedule_workouts\` with \`delay_seconds=1.0\`.`,
+      `4. Use \`update_workout\` or \`unschedule_workout\` if we adjust any session later.`
+    );
+
+    return lines.join("\n");
+  }
+
+  // Node.js export for CI verification
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       DISTANCES,
       PHILOSOPHIES,
       ROADMAP_ITEMS,
+      SCHEDULE_PRESETS,
       calculateZones,
       calculateHrZones,
+      generateMultiWeekBlock,
       generateSampleWeek,
-      buildMcpPrompt,
+      buildBulkPayloadFromWeeks,
       buildBulkPayload,
+      buildMcpPrompt,
       flattenWatchSteps,
       sanitizeWorkoutForMCP,
-      parseTimeToSeconds,
     };
     return;
   }
 
   // =========================================================================
-  // Browser State & Rendering
+  // Browser Application State & 3D Interactions
   // =========================================================================
 
   const state = {
-    theme: "light",
+    theme: "dark",
     philosophyId: "daniels",
     distanceKey: "marathon",
-    inputMode: "goal",
+    inputMode: "goal", // "goal" | "vo2max" | "easy"
     unit: "km",
-    goalTime: DISTANCES.marathon.defaultTime,
+    goalTime: "3:30:00",
     easyPace: "5:45",
+    vo2maxInput: "51.5",
     maxHr: "",
     restingHr: "",
-    daysPerWeek: 5,
-    selectedDayIndex: null,
-    watchStepIndex: 0,
-    outputTab: "prompt",
+    weeksCount: 8,
+    deloadEvery: 4,
+    startDate: nextMondayISO(),
+    blackoutInput: "",
+    availability: JSON.parse(JSON.stringify(SCHEDULE_PRESETS.balanced.days)),
+    customWorkouts: {},
+    selectedWeekIdx: 0,
+    selectedDayDate: null,
+    watchStepIdx: 0,
+    watchPlaying: false,
+    outputTab: "prompt", // "prompt" | "json-single" | "json-week" | "json-block"
     roadmapFilter: "all",
+    profile: null,
   };
+
+  let watchTimer = null;
+  let cachedWeeks = [];
+  let cachedZones = null;
+  let cachedHrZones = null;
 
   function el(id) {
     return document.getElementById(id);
+  }
+
+  function saveProfileLocal(profile) {
+    try {
+      if (profile) localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(profile));
+      else localStorage.removeItem(STORAGE_PROFILE_KEY);
+    } catch (_) {
+      // ignore storage errors
+    }
+  }
+
+  function loadProfileLocal() {
+    try {
+      const raw = localStorage.getItem(STORAGE_PROFILE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   function applyTheme(theme) {
     state.theme = theme;
     document.documentElement.setAttribute("data-theme", theme);
     try {
-      localStorage.setItem("ogc-theme-v2", theme);
+      localStorage.setItem(STORAGE_THEME_KEY, theme);
     } catch (_) {
-      // ignore storage errors
+      // ignore
     }
-    el("theme-toggle-label").textContent = theme === "light" ? "Night Run" : "Daylight";
+    el("theme-toggle").textContent = theme === "dark" ? "Alpine Light" : "Carbon Dark";
   }
 
-  function initTheme() {
-    let saved = null;
-    try {
-      saved = localStorage.getItem("ogc-theme-v2");
-    } catch (_) {
-      saved = null;
+  function applyImportedProfile(profile, switchToVo2 = true) {
+    state.profile = profile;
+    saveProfileLocal(profile);
+    if (profile && profile.athlete) {
+      const a = profile.athlete;
+      if (a.vo2max_running) {
+        state.vo2maxInput = String(a.vo2max_running);
+        if (switchToVo2) state.inputMode = "vo2max";
+      }
+      if (a.max_hr) state.maxHr = String(a.max_hr);
+      if (a.resting_hr) state.restingHr = String(a.resting_hr);
     }
-    if (saved === "light" || saved === "dark") {
-      applyTheme(saved);
+    renderProfileSection();
+    renderStudio();
+  }
+
+  function renderProfileSection() {
+    const p = state.profile;
+    const chip = el("nav-profile-chip");
+    const nameIn = el("prof-name");
+    const vo2In = el("prof-vo2max");
+    const maxHrIn = el("prof-max-hr");
+    const restHrIn = el("prof-rest-hr");
+    const volIn = el("prof-weekly-km");
+    const longIn = el("prof-longest-km");
+
+    if (p && p.athlete) {
+      const a = p.athlete;
+      const h = p.history || {};
+      chip.textContent = `${a.full_name || a.display_name || "Athlete"} · VO2 ${a.vo2max_running ?? "—"}`;
+      nameIn.value = a.full_name || a.display_name || "";
+      vo2In.value = a.vo2max_running ?? "";
+      maxHrIn.value = a.max_hr ?? "";
+      restHrIn.value = a.resting_hr ?? "";
+      volIn.value = h.avg_weekly_run_km ?? "";
+      longIn.value = h.longest_run_km ?? "";
+
+      el("kpi-vo2").textContent = a.vo2max_running ? `${a.vo2max_running}` : "—";
+      el("kpi-vol").textContent = h.avg_weekly_run_km ? `${h.avg_weekly_run_km} km` : "—";
+      el("kpi-rhr").textContent = a.resting_hr ? `${a.resting_hr} bpm` : "—";
+
+      const series = Array.isArray(h.weekly_volume) && h.weekly_volume.length ? h.weekly_volume : [];
+      const maxKm = Math.max(10, ...series.map((s) => s.distance_km || 0));
+      el("spark-bars").innerHTML = series.length
+        ? series
+            .map(
+              (s) => `
+          <div class="spark-col" title="${s.week_start}: ${s.distance_km} km">
+            <span class="spark-val">${s.distance_km}</span>
+            <div class="spark-bar" style="height:${Math.max(18, Math.round((s.distance_km / maxKm) * 100))}%"></div>
+            <span class="spark-lbl">${s.week_start.slice(-5)}</span>
+          </div>`
+            )
+            .join("")
+        : `<p style="font-size:0.78rem;color:var(--ink-3);align-self:center;">Import Garmin profile JSON to view 4-week mileage history.</p>`;
+
+      const recent = Array.isArray(h.recent_activities) ? h.recent_activities.slice(0, 3) : [];
+      el("recent-activities").innerHTML = recent.length
+        ? recent
+            .map(
+              (r) => `
+          <li>
+            <span><strong>${r.name}</strong> · ${r.date || ""}</span>
+            <span class="mono">${r.distance_km} km · ${Math.round(r.duration_min)}m</span>
+          </li>`
+            )
+            .join("")
+        : `<li><span>No Garmin activities imported yet.</span><span class="mono">CLI: profile</span></li>`;
     } else {
-      applyTheme("light");
+      chip.textContent = "Set Athlete Profile";
+      el("kpi-vo2").textContent = state.vo2maxInput || "—";
+      el("kpi-vol").textContent = "—";
+      el("kpi-rhr").textContent = state.restingHr ? `${state.restingHr} bpm` : "—";
+      el("spark-bars").innerHTML =
+        `<p style="font-size:0.78rem;color:var(--ink-3);align-self:center;">Run <code>open-garmin-coach profile --out profile.json</code> and drop it here—or click Load Demo Runner.</p>`;
+      el("recent-activities").innerHTML =
+        `<li><span>Connect your local Garmin export to personalize zones &amp; history.</span><span class="mono">100% local</span></li>`;
     }
   }
 
-  function renderWatchSimulator(day, zones) {
-    if (!day || day.isRest) return;
+  function renderWatch(day, zones) {
+    if (!day || day.isRest || !day.workout) return;
     const steps = flattenWatchSteps(day.workout.steps, zones, state.unit);
-    if (state.watchStepIndex >= steps.length) state.watchStepIndex = 0;
-    if (state.watchStepIndex < 0) state.watchStepIndex = steps.length - 1;
+    if (!steps.length) return;
+    state.watchStepIdx = ((state.watchStepIdx % steps.length) + steps.length) % steps.length;
 
-    const current = steps[state.watchStepIndex];
-    const next = steps[state.watchStepIndex + 1];
+    const cur = steps[state.watchStepIdx];
+    const nxt = steps[state.watchStepIdx + 1];
+    const color = ZONE_COLORS[cur.zone] || "#c9ff2e";
 
-    el("watch-step-meta").textContent = `${state.watchStepIndex + 1}/${steps.length} · ${current.badge.toUpperCase()}`;
-    el("watch-step-name").textContent = current.title;
-    el("watch-duration").textContent = current.measure;
-    el("watch-target-pill").textContent = current.targetText;
-    el("watch-next").textContent = next ? `NEXT: ${next.measure} ${next.title}` : "FINAL STEP · FINISH";
-    el("watch-workout-caption").textContent = `${day.dayName} · ${day.workout.name}`;
+    el("w-meta").textContent = `${state.watchStepIdx + 1}/${steps.length} · ${cur.badge.toUpperCase()}`;
+    el("w-title").textContent = cur.title;
+    el("w-measure").textContent = cur.measure;
+    el("w-target").textContent = cur.targetText;
+    el("w-next").textContent = nxt ? `NEXT: ${nxt.measure} ${nxt.title}` : "FINAL STEP · FINISH";
+    el("watch-caption").textContent = `Week ${state.selectedWeekIdx + 1} · ${day.dayLabel} ${day.date} · ${day.workout.name}`;
+    el("floater-vdot").textContent = `VDOT ${zones.vdot.toFixed(1)}`;
+    el("floater-block").textContent = `${state.weeksCount}w · ${cachedWeeks[state.selectedWeekIdx]?.phase || "Build"}`;
 
-    const ring = el("watch-ring-progress");
-    const circumference = 2 * Math.PI * 118;
-    const progress = (state.watchStepIndex + 1) / steps.length;
-    ring.style.strokeDasharray = `${circumference}`;
-    ring.style.strokeDashoffset = `${circumference * (1 - progress)}`;
-    ring.style.stroke = ZONE_COLORS[current.zone] || "#f59e0b";
+    const arc = el("watch-arc");
+    const circ = 2 * Math.PI * 116;
+    const pct = (state.watchStepIdx + 1) / steps.length;
+    arc.style.strokeDasharray = `${circ}`;
+    arc.style.strokeDashoffset = `${circ * (1 - pct)}`;
+    arc.style.stroke = color;
   }
 
-  function renderPhilosophyDossier() {
-    const index = el("dossier-index");
-    index.innerHTML = "";
-    Object.values(PHILOSOPHIES).forEach((p) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "dossier-item";
-      btn.setAttribute("role", "tab");
-      btn.setAttribute("aria-selected", String(p.id === state.philosophyId));
-      btn.innerHTML = `
-        <span class="dossier-item-title">${p.shortName}</span>
-        <span class="dossier-item-meta">${p.code}</span>
+  function init3DWatchTilt() {
+    const rig = el("watch-rig");
+    const dial = el("watch-dial");
+    if (!rig || !dial) return;
+
+    rig.addEventListener("pointermove", (e) => {
+      const rect = rig.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width;
+      const y = (e.clientY - rect.top) / rect.height;
+      const rotY = (x - 0.5) * 26;
+      const rotX = (0.5 - y) * 24;
+      rig.style.transform = `rotateX(${rotX.toFixed(1)}deg) rotateY(${rotY.toFixed(1)}deg)`;
+      dial.style.setProperty("--glare-x", `${Math.round(x * 100)}%`);
+      dial.style.setProperty("--glare-y", `${Math.round(y * 100)}%`);
+    });
+
+    rig.addEventListener("pointerleave", () => {
+      rig.style.transform = "rotateX(6deg) rotateY(-8deg)";
+      dial.style.setProperty("--glare-x", "30%");
+      dial.style.setProperty("--glare-y", "24%");
+    });
+
+    // Subtle resting 3D angle
+    rig.style.transform = "rotateX(6deg) rotateY(-8deg)";
+  }
+
+  function renderAvailabilityGrid() {
+    const grid = el("avail-grid");
+    grid.innerHTML = "";
+    DAY_KEYS.forEach((dayKey) => {
+      const cfg = state.availability[dayKey];
+      const box = document.createElement("div");
+      box.className = "avail-day";
+      box.dataset.slot = cfg.slot;
+
+      const capOptions = [20, 30, 35, 40, 45, 50, 60, 75, 90, 105, 110, 120, 135, 150, 180]
+        .map((m) => `<option value="${m}" ${cfg.maxMinutes === m ? "selected" : ""}>≤ ${m}m</option>`)
+        .join("");
+
+      box.innerHTML = `
+        <div class="avail-day-head">
+          <span>${DAY_LABELS[dayKey]}</span>
+          <span>${cfg.slot === "off" ? "OFF" : `${cfg.maxMinutes}m`}</span>
+        </div>
+        <button type="button" class="avail-slot-btn" data-cycle-day="${dayKey}">${SLOT_LABELS[cfg.slot]}</button>
+        <select class="avail-cap-select" data-cap-day="${dayKey}" ${cfg.slot === "off" ? "disabled" : ""} aria-label="${DAY_LABELS[dayKey]} time budget">
+          ${capOptions}
+        </select>
       `;
-      btn.addEventListener("click", () => {
-        state.philosophyId = p.id;
-        state.watchStepIndex = 0;
-        renderPhilosophyDossier();
+
+      box.querySelector("[data-cycle-day]").addEventListener("click", () => {
+        const nextIdx = (SLOT_CYCLE.indexOf(cfg.slot) + 1) % SLOT_CYCLE.length;
+        const nextSlot = SLOT_CYCLE[nextIdx];
+        cfg.slot = nextSlot;
+        if (nextSlot === "off") cfg.maxMinutes = 0;
+        else if (nextSlot === "long") cfg.maxMinutes = 105;
+        else if (nextSlot === "quality") cfg.maxMinutes = 60;
+        else cfg.maxMinutes = 45;
+        state.customWorkouts = {};
         renderStudio();
       });
-      index.appendChild(btn);
-    });
 
-    const p = PHILOSOPHIES[state.philosophyId];
-    el("phil-title").textContent = p.name;
-    el("phil-summary").textContent = p.summary;
-    el("phil-principles").innerHTML = p.principles.map((txt) => `<li>${txt}</li>`).join("");
-    el("seg-easy").style.width = `${p.intensity.easy}%`;
-    el("seg-moderate").style.width = `${p.intensity.moderate}%`;
-    el("seg-hard").style.width = `${p.intensity.hard}%`;
-    el("leg-easy").textContent = `Easy ${p.intensity.easy}%`;
-    el("leg-moderate").textContent = `Tempo / M ${p.intensity.moderate}%`;
-    el("leg-hard").textContent = `Hard / VO2 ${p.intensity.hard}%`;
-    el("phil-signatures").innerHTML = p.signatures.map((s) => `<span class="chip">${s}</span>`).join("");
+      box.querySelector("[data-cap-day]").addEventListener("change", (e) => {
+        cfg.maxMinutes = Number(e.target.value);
+        state.customWorkouts = {};
+        renderStudio();
+      });
+
+      grid.appendChild(box);
+    });
   }
 
-  function syncControls() {
-    el("builder-philosophy").value = state.philosophyId;
-    document.querySelectorAll("[data-distance]").forEach((b) => {
-      b.setAttribute("aria-pressed", String(b.dataset.distance === state.distanceKey));
-    });
-    document.querySelectorAll("[data-input-mode]").forEach((b) => {
-      b.setAttribute("aria-pressed", String(b.dataset.inputMode === state.inputMode));
-    });
-    document.querySelectorAll("[data-unit]").forEach((b) => {
-      b.setAttribute("aria-pressed", String(b.dataset.unit === state.unit));
-    });
-
-    const inp = el("builder-pace-input");
-    const lbl = el("builder-pace-label");
-    if (state.inputMode === "easy") {
-      lbl.textContent = `Easy Pace (${state.unit === "mi" ? "MM:SS /mi" : "MM:SS /km"})`;
-      inp.placeholder = state.unit === "mi" ? "9:15" : "5:45";
-      if (inp.value !== state.easyPace) inp.value = state.easyPace;
-    } else {
-      lbl.textContent = `Goal ${DISTANCES[state.distanceKey].label} Time`;
-      inp.placeholder = DISTANCES[state.distanceKey].defaultTime;
-      if (inp.value !== state.goalTime) inp.value = state.goalTime;
+  function renderCustomizer(day, zones, hrZones) {
+    const panel = el("customizer-body");
+    if (!day || day.isRest || !day.workout) {
+      panel.innerHTML = `<p style="font-size:0.84rem;color:var(--ink-3);">Select any active workout card on the left to customize its title, description, or individual steps.</p>`;
+      return;
     }
 
-    el("builder-days").value = String(state.daysPerWeek);
-    el("builder-days-value").textContent = `${state.daysPerWeek} days`;
+    const w = day.workout;
+    const flatEditable = [];
+    w.steps.forEach((step, idx) => {
+      if (step.stepType === "repeat") {
+        flatEditable.push({ idx, isRepeat: true, step });
+      } else {
+        flatEditable.push({ idx, isRepeat: false, step });
+      }
+    });
+
+    panel.innerHTML = `
+      <div class="field">
+        <label class="field-lbl" for="edit-w-name">Workout Title (${day.dayLabel} ${day.date})</label>
+        <input id="edit-w-name" class="inp" type="text" value="${w.name.replace(/"/g, "&quot;")}" />
+      </div>
+      <div class="field">
+        <label class="field-lbl" for="edit-w-desc">Workout Description / Fueling Note</label>
+        <input id="edit-w-desc" class="inp" type="text" value="${(w.description || "").replace(/"/g, "&quot;")}" />
+      </div>
+      <div class="field">
+        <span class="field-lbl">Steps (Name · Min/Reps · Zone/Rep-Min)</span>
+        <div id="step-editor-list" class="step-editor-list"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="add-step-btn" type="button" class="btn btn-glass btn-sm">+ Add Step</button>
+        <button id="reset-day-btn" type="button" class="btn btn-glass btn-sm" ${day.isCustomized ? "" : "disabled"}>Reset Day</button>
+      </div>
+    `;
+
+    const cloneAndCommit = (mutator) => {
+      const copy = JSON.parse(JSON.stringify(day.workout));
+      mutator(copy);
+      state.customWorkouts[day.date] = copy;
+      renderStudio();
+    };
+
+    el("edit-w-name").addEventListener("change", (e) => {
+      cloneAndCommit((copy) => {
+        copy.name = e.target.value.trim() || copy.name;
+      });
+    });
+
+    el("edit-w-desc").addEventListener("change", (e) => {
+      cloneAndCommit((copy) => {
+        copy.description = e.target.value.trim();
+      });
+    });
+
+    const listEl = el("step-editor-list");
+    flatEditable.forEach(({ idx, isRepeat, step }) => {
+      const row = document.createElement("div");
+      row.className = "step-row";
+
+      if (isRepeat) {
+        const workSec = step.steps[0]?.stepDuration || 180;
+        row.innerHTML = `
+          <input type="text" value="${step.steps[0]?.stepName || "Interval"}" aria-label="Repeat interval name" />
+          <input type="number" min="1" max="20" value="${step.numberOfIterations}" title="Repeat count (×)" placeholder="reps" aria-label="Repeat count" />
+          <input type="number" min="1" max="60" value="${Math.max(1, Math.round(workSec / 60))}" title="Minutes per rep" placeholder="min/rep" aria-label="Rep minutes" />
+          <button type="button" class="step-del" title="Remove repeat">×</button>
+        `;
+        const inputs = row.querySelectorAll("input");
+        inputs[0].addEventListener("change", (e) => cloneAndCommit((c) => { c.steps[idx].steps[0].stepName = e.target.value || "Interval"; }));
+        inputs[1].addEventListener("change", (e) => cloneAndCommit((c) => { c.steps[idx].numberOfIterations = Math.max(1, Number(e.target.value) || 1); c.steps[idx].stepName = `${c.steps[idx].numberOfIterations}x Repeat`; }));
+        inputs[2].addEventListener("change", (e) => cloneAndCommit((c) => { c.steps[idx].steps[0].stepDuration = Math.max(1, Number(e.target.value) || 1) * 60; }));
+      } else {
+        const mins = Math.max(1, Math.round((step.stepDuration || 300) / 60));
+        const curZone = step._zone || "easy";
+        row.innerHTML = `
+          <input type="text" value="${step.stepName}" aria-label="Step name" />
+          <input type="number" min="1" max="240" value="${mins}" title="Duration (min)" aria-label="Step minutes" />
+          <select aria-label="Target zone">
+            <option value="easy" ${curZone === "easy" || curZone === "warmup" || curZone === "cooldown" ? "selected" : ""}>Easy (E)</option>
+            <option value="marathon" ${curZone === "marathon" ? "selected" : ""}>Marathon (M)</option>
+            <option value="threshold" ${curZone === "threshold" ? "selected" : ""}>Threshold (T)</option>
+            <option value="interval" ${curZone === "interval" ? "selected" : ""}>Interval (I)</option>
+            <option value="recovery" ${curZone === "recovery" ? "selected" : ""}>No Target</option>
+          </select>
+          <button type="button" class="step-del" title="Remove step">×</button>
+        `;
+        const [nameIn, minIn] = row.querySelectorAll("input");
+        const zoneSel = row.querySelector("select");
+        nameIn.addEventListener("change", (e) => cloneAndCommit((c) => { c.steps[idx].stepName = e.target.value || "Step"; }));
+        minIn.addEventListener("change", (e) => cloneAndCommit((c) => { c.steps[idx].endConditionType = "time"; c.steps[idx].stepDuration = Math.max(1, Number(e.target.value) || 1) * 60; }));
+        zoneSel.addEventListener("change", (e) => {
+          const z = e.target.value;
+          cloneAndCommit((c) => {
+            c.steps[idx]._zone = z;
+            c.steps[idx].target = z === "recovery" ? noTarget() : paceTarget(zones[z] || zones.easy);
+          });
+        });
+      }
+
+      row.querySelector(".step-del").addEventListener("click", () => {
+        if (w.steps.length <= 1) return;
+        cloneAndCommit((c) => { c.steps.splice(idx, 1); });
+      });
+
+      listEl.appendChild(row);
+    });
+
+    el("add-step-btn").addEventListener("click", () => {
+      cloneAndCommit((c) => {
+        c.steps.push(timeStep("Custom Segment", "interval", 10 * 60, hrZones && state.philosophyId === "trail" ? hrTarget(hrZones.zones[2].range) : paceTarget(zones.threshold), "Custom added step", "threshold"));
+      });
+    });
+
+    el("reset-day-btn").addEventListener("click", () => {
+      delete state.customWorkouts[day.date];
+      renderStudio();
+    });
   }
 
-  let latestWeek = [];
-  let latestZones = null;
-
   function renderStudio() {
-    syncControls();
-    const inputVal = state.inputMode === "easy" ? state.easyPace : state.goalTime;
+    // Sync top controls
+    el("builder-philosophy").value = state.philosophyId;
+    el("builder-weeks").value = String(state.weeksCount);
+    el("builder-weeks-val").textContent = `${state.weeksCount} wk${state.weeksCount > 1 ? "s" : ""}`;
+    el("builder-start-date").value = state.startDate;
+    el("builder-deload").value = String(state.deloadEvery);
+
+    document.querySelectorAll("[data-distance]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.distance === state.distanceKey)));
+    document.querySelectorAll("[data-unit]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.unit === state.unit)));
+    document.querySelectorAll("[data-input-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.inputMode === state.inputMode)));
+
+    const valInput = el("builder-cal-input");
+    const valLbl = el("builder-cal-label");
+    if (state.inputMode === "vo2max") {
+      valLbl.textContent = "Garmin VO2max";
+      valInput.placeholder = "51.5";
+      if (valInput.value !== state.vo2maxInput) valInput.value = state.vo2maxInput;
+    } else if (state.inputMode === "easy") {
+      valLbl.textContent = `Easy Pace (${state.unit === "mi" ? "/mi" : "/km"})`;
+      valInput.placeholder = state.unit === "mi" ? "9:15" : "5:45";
+      if (valInput.value !== state.easyPace) valInput.value = state.easyPace;
+    } else {
+      valLbl.textContent = `Goal ${DISTANCES[state.distanceKey].label} Time`;
+      valInput.placeholder = DISTANCES[state.distanceKey].defaultTime;
+      if (valInput.value !== state.goalTime) valInput.value = state.goalTime;
+    }
+
+    renderAvailabilityGrid();
+
+    const activeVal =
+      state.inputMode === "vo2max"
+        ? state.vo2maxInput
+        : state.inputMode === "easy"
+        ? state.easyPace
+        : state.goalTime;
+
     const zones = calculateZones({
       distanceKey: state.distanceKey,
       inputMode: state.inputMode,
-      inputValue: inputVal,
+      inputValue: activeVal,
       unit: state.unit,
+      vo2maxDirect: state.vo2maxInput,
     });
 
-    const errEl = el("builder-input-error");
     if (!zones) {
-      errEl.textContent =
-        state.inputMode === "easy"
-          ? "Enter a valid pace like 5:45 (/km) or 9:15 (/mi)."
-          : "Enter a realistic finish time like 22:00 or 3:30:00.";
+      el("builder-err").textContent = "Enter a valid race time (e.g. 3:30:00), VO2max (20–90), or pace (5:45).";
       return;
     }
-    errEl.textContent = "";
-    latestZones = zones;
+    el("builder-err").textContent = "";
+    cachedZones = zones;
+    cachedHrZones = calculateHrZones(state.maxHr, state.restingHr);
 
-    const hrZones = calculateHrZones(state.maxHr, state.restingHr);
+    // Update 5 pace zones + VDOT
+    el("studio-vdot").textContent = zones.vdot.toFixed(1);
+    el("eq-5k").textContent = zones.equivalentRaces["5k"];
+    el("eq-10k").textContent = zones.equivalentRaces["10k"];
+    el("eq-half").textContent = zones.equivalentRaces.half;
+    el("eq-mar").textContent = zones.equivalentRaces.marathon;
 
-    // VDOT & Equivalent Races strip
-    el("vdot-number").textContent = zones.vdot.toFixed(1);
-    el("equiv-5k").textContent = zones.equivalentRaces["5k"];
-    el("equiv-10k").textContent = zones.equivalentRaces["10k"];
-    el("equiv-half").textContent = zones.equivalentRaces.half;
-    el("equiv-marathon").textContent = zones.equivalentRaces.marathon;
+    el("z-e").textContent = formatPaceRange(zones.easy, state.unit);
+    el("z-m").textContent = formatPaceRange(zones.marathon, state.unit);
+    el("z-t").textContent = formatPaceRange(zones.threshold, state.unit);
+    el("z-i").textContent = formatPaceRange(zones.interval, state.unit);
+    el("z-r").textContent = formatPaceRange(zones.repetition, state.unit);
 
-    // 5 Pace zones
-    el("zone-easy-val").textContent = formatPaceRange(zones.easy, state.unit);
-    el("zone-marathon-val").textContent = formatPaceRange(zones.marathon, state.unit);
-    el("zone-threshold-val").textContent = formatPaceRange(zones.threshold, state.unit);
-    el("zone-interval-val").textContent = formatPaceRange(zones.interval, state.unit);
-    el("zone-repetition-val").textContent = formatPaceRange(zones.repetition, state.unit);
+    const blackouts = state.blackoutInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s));
 
-    // Optional HR zones strip
-    const hrStrip = el("hr-strip");
-    if (hrZones) {
-      hrStrip.classList.add("visible");
-      hrStrip.innerHTML =
-        `<strong>HR Zones (${hrZones.method}):</strong>` +
-        hrZones.zones
-          .map((z) => `<span class="hr-pill">${z.id} ${z.name} ${z.range[0]}–${z.range[1]} bpm</span>`)
-          .join("");
-    } else {
-      hrStrip.classList.remove("visible");
-      hrStrip.innerHTML = "";
-    }
-
-    // Generate week
-    const week = generateSampleWeek({
+    const weeks = generateMultiWeekBlock({
       philosophyId: state.philosophyId,
-      distanceKey: state.distanceKey,
       zones,
-      daysPerWeek: state.daysPerWeek,
-      hrZones,
+      hrZones: cachedHrZones,
+      weeksCount: state.weeksCount,
+      startDate: state.startDate,
+      availability: state.availability,
+      blackoutDates: blackouts,
+      deloadEvery: state.deloadEvery,
+      customWorkouts: state.customWorkouts,
     });
-    latestWeek = week;
+    cachedWeeks = weeks;
 
-    const activeIndices = week.map((d, i) => (!d.isRest ? i : -1)).filter((i) => i >= 0);
-    if (state.selectedDayIndex === null || !activeIndices.includes(state.selectedDayIndex)) {
-      state.selectedDayIndex = activeIndices[0] ?? 0;
-      state.watchStepIndex = 0;
-    }
+    if (state.selectedWeekIdx >= weeks.length) state.selectedWeekIdx = 0;
+    const activeWeek = weeks[state.selectedWeekIdx];
 
-    const ledger = el("week-grid");
-    ledger.innerHTML = "";
-    week.forEach((day, idx) => {
+    // Render 3D Isometric Multi-Week Skyline
+    const maxMins = Math.max(60, ...weeks.map((w) => w.totalMinutes));
+    const stage = el("skyline-stage");
+    stage.innerHTML = "";
+    weeks.forEach((wk, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "iso-week";
+      btn.setAttribute("aria-pressed", String(idx === state.selectedWeekIdx));
+      btn.title = `Week ${wk.weekNumber} (${wk.phase}): ${wk.activeDays} sessions · ~${wk.totalMinutes} min`;
+      const pct = Math.max(18, Math.round((wk.totalMinutes / maxMins) * 95));
+      const color = PHASE_COLORS[wk.phase] || "var(--volt)";
+      btn.innerHTML = `
+        <div class="iso-bar-wrap">
+          <div class="iso-prism" style="--bar-h:${pct}%;--phase-color:${color};"></div>
+        </div>
+        <span class="iso-lbl">W${wk.weekNumber}</span>
+      `;
+      btn.addEventListener("click", () => {
+        state.selectedWeekIdx = idx;
+        state.selectedDayDate = null;
+        state.watchStepIdx = 0;
+        renderStudio();
+      });
+      stage.appendChild(btn);
+    });
+
+    el("active-week-title").textContent = `Week ${activeWeek.weekNumber} of ${weeks.length} · ${activeWeek.phase} Phase (~${activeWeek.totalMinutes} min)`;
+
+    // Pick selected active day in active week
+    const activeDays = activeWeek.days.filter((d) => !d.isRest);
+    let selectedDay = activeDays.find((d) => d.date === state.selectedDayDate) || activeDays[0] || null;
+    if (selectedDay) state.selectedDayDate = selectedDay.date;
+
+    // Render Week Cards
+    const cards = el("week-cards");
+    cards.innerHTML = "";
+    activeWeek.days.forEach((day) => {
       if (day.isRest) {
         const div = document.createElement("div");
-        div.className = "day-tile rest";
+        div.className = "w-card rest";
         div.innerHTML = `
-          <div class="day-meta"><span>${day.dayName} · ${day.date}</span><span>Rest</span></div>
-          <div class="day-name">Rest / Mobility</div>
-          <p class="day-note">Recover cleanly so key sessions stay sharp.</p>
+          <div class="w-card-top"><span>${day.dayLabel} · ${day.date.slice(5)}</span><span>${day.isBlackout ? "BLACKOUT" : "OFF"}</span></div>
+          <div class="w-card-name">${day.isBlackout ? "Skipped (Blackout)" : "Rest / Recovery"}</div>
+          <p class="w-card-desc">${day.isBlackout ? "Protected calendar blackout date." : "Scheduled off day around your week."}</p>
         `;
-        ledger.appendChild(div);
+        cards.appendChild(div);
         return;
       }
 
+      const isSel = selectedDay && day.date === selectedDay.date;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `day-tile active${idx === state.selectedDayIndex ? " selected" : ""}`;
-      btn.setAttribute("aria-pressed", String(idx === state.selectedDayIndex));
+      btn.className = `w-card clickable${isSel ? " selected" : ""}`;
+      btn.setAttribute("aria-pressed", String(isSel));
 
-      const watchSteps = flattenWatchSteps(day.workout.steps, zones, state.unit);
-      const barHtml = watchSteps
-        .map((st) => {
-          const pct = Math.max(3, (st.seconds / day.totalSeconds) * 100);
-          return `<span class="step-seg ${st.zone}" style="width:${pct.toFixed(1)}%"></span>`;
-        })
+      const flatSteps = flattenWatchSteps(day.workout.steps, zones, state.unit);
+      const barsHtml = flatSteps
+        .map((st) => `<span class="mini-seg ${st.zone}" style="width:${Math.max(4, (st.seconds / Math.max(1, day.totalSeconds)) * 100).toFixed(1)}%"></span>`)
         .join("");
 
-      const summaryHtml = summarizeStepLines(day.workout.steps, state.unit)
+      const linesHtml = summarizeStepLines(day.workout.steps, state.unit)
         .map((l) => `<li><span>${l.label}</span><span class="mono">${l.target}</span></li>`)
         .join("");
 
       btn.innerHTML = `
-        <div class="day-meta"><span>${day.dayName} · ${day.date}</span><span>~${formatDurationMinutes(day.totalSeconds)}</span></div>
-        <div class="day-name">${day.workout.name}</div>
-        <div class="step-bar" aria-hidden="true">${barHtml}</div>
-        <ul class="step-summary">${summaryHtml}</ul>
-        <p class="day-note">${day.workout.description}</p>
+        <div class="w-card-top"><span>${day.dayLabel} · ${day.date.slice(5)}</span><span>${Math.round(day.totalSeconds / 60)}m${day.isCustomized ? " · Edited" : ""}</span></div>
+        <div class="w-card-name">${day.workout.name}</div>
+        <div class="mini-bar" aria-hidden="true">${barsHtml}</div>
+        <ul class="w-card-steps">${linesHtml}</ul>
+        <p class="w-card-desc">${day.workout.description || ""}</p>
       `;
 
       btn.addEventListener("click", () => {
-        state.selectedDayIndex = idx;
-        state.watchStepIndex = 0;
+        state.selectedDayDate = day.date;
+        state.watchStepIdx = 0;
         renderStudio();
       });
-
-      ledger.appendChild(btn);
+      cards.appendChild(btn);
     });
 
-    const selectedDay = week[state.selectedDayIndex];
-    renderWatchSimulator(selectedDay, zones);
+    renderCustomizer(selectedDay, zones, cachedHrZones);
+    renderWatch(selectedDay, zones);
 
-    // Sync Output Tabs
-    document.querySelectorAll("[data-output-tab]").forEach((t) => {
-      t.setAttribute("aria-selected", String(t.dataset.outputTab === state.outputTab));
-    });
-
-    const codeEl = el("output-code");
-    const footEl = el("output-footnote-text");
-    const downloadBtn = el("download-json-btn");
+    // Output Studio Tabs
+    document.querySelectorAll("[data-out-tab]").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.outTab === state.outputTab)));
+    const code = el("output-code");
+    const foot = el("output-foot-txt");
+    const dlBtn = el("download-btn");
 
     if (state.outputTab === "prompt") {
-      codeEl.textContent = buildMcpPrompt({
+      code.textContent = buildMcpPrompt({
         philosophyId: state.philosophyId,
         distanceKey: state.distanceKey,
         zones,
-        daysPerWeek: state.daysPerWeek,
+        hrZones: cachedHrZones,
+        weeks,
+        availability: state.availability,
+        blackoutDates: blackouts,
+        profile: state.profile,
         unit: state.unit,
-        week,
-        hrZones,
       });
-      footEl.textContent = "Paste into Antigravity, Claude Desktop, or any MCP client running open-garmin-coach.";
-      downloadBtn.style.display = "none";
-    } else if (state.outputTab === "json-single") {
-      codeEl.textContent = JSON.stringify(selectedDay.mcpWorkout, null, 2);
-      footEl.textContent = `Valid upload_workout JSON for ${selectedDay.dayName}. Test locally: open-garmin-coach validate workout.json`;
-      downloadBtn.style.display = "inline-flex";
-      downloadBtn.textContent = "Download workout.json";
+      foot.textContent = "Paste into Antigravity or Claude connected to open-garmin-coach.";
+      dlBtn.style.display = "none";
+    } else if (state.outputTab === "json-single" && selectedDay) {
+      code.textContent = JSON.stringify(selectedDay.mcpWorkout, null, 2);
+      foot.textContent = `Single upload_workout payload for ${selectedDay.date}.`;
+      dlBtn.style.display = "inline-flex";
+      dlBtn.textContent = "Download workout.json";
+    } else if (state.outputTab === "json-week") {
+      code.textContent = JSON.stringify(buildBulkPayloadFromWeeks([activeWeek]), null, 2);
+      foot.textContent = `Week ${activeWeek.weekNumber} bulk_upload_and_schedule_workouts payload (${activeWeek.activeDays} sessions).`;
+      dlBtn.style.display = "inline-flex";
+      dlBtn.textContent = `Download week-${activeWeek.weekNumber}.json`;
     } else {
-      codeEl.textContent = JSON.stringify(buildBulkPayload(week), null, 2);
-      footEl.textContent = "Valid bulk_upload_and_schedule_workouts payload. Test locally: open-garmin-coach validate week-schedule.json";
-      downloadBtn.style.display = "inline-flex";
-      downloadBtn.textContent = "Download week.json";
+      const fullBulk = buildBulkPayloadFromWeeks(weeks);
+      code.textContent = JSON.stringify(fullBulk, null, 2);
+      foot.textContent = `Complete ${weeks.length}-week block (${fullBulk.items.length} workouts) validated for bulk_upload_and_schedule_workouts.`;
+      dlBtn.style.display = "inline-flex";
+      dlBtn.textContent = `Download ${weeks.length}wk-block.json`;
     }
+  }
 
-    // Live CLI zones snippet
-    const hrFlags =
-      state.maxHr && Number(state.maxHr) >= 100
-        ? ` \\\n  --max-hr ${state.maxHr}${state.restingHr ? ` --resting-hr ${state.restingHr}` : ""}`
-        : "";
-    const cliDist = state.distanceKey === "ultra50k" ? "50k" : state.distanceKey;
-    const cliTime = state.inputMode === "goal" ? state.goalTime : zones.equivalentRaces["10k"];
-    const cliDistFinal = state.inputMode === "goal" ? cliDist : "10k";
-    el("live-cli-zones").textContent =
-      `# Compute these exact zones from your terminal\n` +
-      `open-garmin-coach zones -d ${cliDistFinal} -t ${cliTime}${hrFlags}\n\n` +
-      `# Validate any downloaded workout or bulk JSON offline\n` +
-      `open-garmin-coach validate examples/bulk_week_schedule.json`;
+  function renderPhilosophies() {
+    const nav = el("phil-nav");
+    nav.innerHTML = "";
+    Object.values(PHILOSOPHIES).forEach((p) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "phil-btn";
+      btn.setAttribute("aria-selected", String(p.id === state.philosophyId));
+      btn.innerHTML = `<strong>${p.shortName}</strong><span>${p.code}</span>`;
+      btn.addEventListener("click", () => {
+        state.philosophyId = p.id;
+        state.customWorkouts = {};
+        state.watchStepIdx = 0;
+        renderPhilosophies();
+        renderStudio();
+      });
+      nav.appendChild(btn);
+    });
+
+    const p = PHILOSOPHIES[state.philosophyId];
+    el("phil-name").textContent = p.name;
+    el("phil-summary").textContent = p.summary;
+    el("phil-principles").innerHTML = p.principles.map((t) => `<li>${t}</li>`).join("");
+    el("p-seg-easy").style.width = `${p.intensity.easy}%`;
+    el("p-seg-mod").style.width = `${p.intensity.moderate}%`;
+    el("p-seg-hard").style.width = `${p.intensity.hard}%`;
+    el("p-leg").textContent = `Easy ${p.intensity.easy}% · Tempo/M ${p.intensity.moderate}% · Hard/VO2 ${p.intensity.hard}%`;
+    el("phil-chips").innerHTML = p.signatures.map((s) => `<span class="chip">${s}</span>`).join("");
   }
 
   function renderRoadmap() {
-    document.querySelectorAll("[data-roadmap-filter]").forEach((b) => {
-      b.setAttribute("aria-pressed", String(b.dataset.roadmapFilter === state.roadmapFilter));
-    });
-    const list = el("roadmap-list");
-    const items =
-      state.roadmapFilter === "all"
-        ? ROADMAP_ITEMS
-        : ROADMAP_ITEMS.filter((i) => i.status === state.roadmapFilter);
-    const labels = { shipped: "Shipped", planned: "Planned", idea: "Community Idea" };
-    list.innerHTML = items
+    document.querySelectorAll("[data-rm-filter]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.rmFilter === state.roadmapFilter)));
+    const items = state.roadmapFilter === "all" ? ROADMAP_ITEMS : ROADMAP_ITEMS.filter((i) => i.status === state.roadmapFilter);
+    const labels = { shipped: "Shipped", planned: "Planned", idea: "Idea" };
+    el("roadmap-rows").innerHTML = items
       .map(
-        (item) => `
-      <div class="roadmap-row">
-        <span class="badge ${item.status}">${labels[item.status]}</span>
-        <div class="roadmap-row-title">${item.title}</div>
-        <div class="roadmap-row-desc">${item.description}</div>
+        (i) => `
+      <div class="rm-row">
+        <span class="rm-badge ${i.status}">${labels[i.status]}</span>
+        <strong>${i.title}</strong>
+        <span style="color:var(--ink-2);font-size:0.86rem;">${i.description}</span>
       </div>`
       )
       .join("");
   }
 
   function bindEvents() {
-    el("theme-toggle").addEventListener("click", () => {
-      applyTheme(state.theme === "light" ? "dark" : "light");
-    });
+    el("theme-toggle").addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
+    el("nav-profile-chip").addEventListener("click", () => el("profile").scrollIntoView({ behavior: "smooth" }));
 
-    el("watch-prev").addEventListener("click", () => {
-      state.watchStepIndex -= 1;
-      if (latestZones && latestWeek[state.selectedDayIndex]) {
-        renderWatchSimulator(latestWeek[state.selectedDayIndex], latestZones);
+    // Watch simulator controls
+    const stepWatch = (delta) => {
+      state.watchStepIdx += delta;
+      const wk = cachedWeeks[state.selectedWeekIdx];
+      const day = wk?.days.find((d) => d.date === state.selectedDayDate);
+      if (day && cachedZones) renderWatch(day, cachedZones);
+    };
+
+    el("w-prev").addEventListener("click", () => stepWatch(-1));
+    el("w-next-btn").addEventListener("click", () => stepWatch(1));
+    el("w-play").addEventListener("click", () => {
+      state.watchPlaying = !state.watchPlaying;
+      el("w-play").textContent = state.watchPlaying ? "❚❚ Pause" : "▶ Play";
+      if (watchTimer) clearInterval(watchTimer);
+      if (state.watchPlaying) {
+        watchTimer = setInterval(() => stepWatch(1), 2200);
       }
     });
 
-    el("watch-next-btn").addEventListener("click", () => {
-      state.watchStepIndex += 1;
-      if (latestZones && latestWeek[state.selectedDayIndex]) {
-        renderWatchSimulator(latestWeek[state.selectedDayIndex], latestZones);
+    // Profile JSON file upload & drag-drop
+    const handleProfileText = (text) => {
+      try {
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== "object") throw new Error("Invalid JSON");
+        const normalized = parsed.athlete
+          ? parsed
+          : {
+              schema_version: 1,
+              athlete: {
+                full_name: parsed.full_name || parsed.display_name || "Athlete",
+                vo2max_running: parsed.vo2max_running || parsed.vo2max || null,
+                resting_hr: parsed.resting_hr || null,
+                max_hr: parsed.max_hr || null,
+              },
+              history: parsed.history || {},
+            };
+        applyImportedProfile(normalized, true);
+      } catch (_) {
+        alert("Could not parse Garmin profile JSON. Run: open-garmin-coach profile --out my-profile.json");
       }
+    };
+
+    el("profile-file-input").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => handleProfileText(String(reader.result || ""));
+      reader.readAsText(file);
     });
 
-    el("load-into-builder").addEventListener("click", () => {
-      el("builder").scrollIntoView({ behavior: "smooth" });
+    const dz = el("profile-dropzone");
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => handleProfileText(String(reader.result || ""));
+      reader.readAsText(file);
     });
 
-    const select = el("builder-philosophy");
+    el("load-demo-profile").addEventListener("click", () => applyImportedProfile(JSON.parse(JSON.stringify(SAMPLE_ATHLETE_PROFILE)), true));
+    el("clear-profile").addEventListener("click", () => {
+      state.profile = null;
+      saveProfileLocal(null);
+      ["prof-name", "prof-vo2max", "prof-max-hr", "prof-rest-hr", "prof-weekly-km", "prof-longest-km"].forEach((id) => {
+        el(id).value = "";
+      });
+      state.maxHr = "";
+      state.restingHr = "";
+      state.inputMode = "goal";
+      renderProfileSection();
+      renderStudio();
+    });
+
+    el("save-manual-profile").addEventListener("click", () => {
+      const existing = state.profile || { schema_version: 1, athlete: {}, history: {} };
+      const manual = {
+        ...existing,
+        athlete: {
+          ...(existing.athlete || {}),
+          full_name: el("prof-name").value.trim() || "My Profile",
+          vo2max_running: el("prof-vo2max").value ? Number(el("prof-vo2max").value) : null,
+          max_hr: el("prof-max-hr").value ? Number(el("prof-max-hr").value) : null,
+          resting_hr: el("prof-rest-hr").value ? Number(el("prof-rest-hr").value) : null,
+        },
+        history: {
+          ...(existing.history || {}),
+          avg_weekly_run_km: el("prof-weekly-km").value ? Number(el("prof-weekly-km").value) : null,
+          longest_run_km: el("prof-longest-km").value ? Number(el("prof-longest-km").value) : null,
+        },
+      };
+      applyImportedProfile(manual, Boolean(manual.athlete.vo2max_running));
+    });
+
+    // Builder philosophy select
+    const sel = el("builder-philosophy");
     Object.values(PHILOSOPHIES).forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.id;
       opt.textContent = p.name;
-      select.appendChild(opt);
+      sel.appendChild(opt);
     });
-    select.addEventListener("change", (e) => {
+    sel.addEventListener("change", (e) => {
       state.philosophyId = e.target.value;
-      state.watchStepIndex = 0;
-      renderPhilosophyDossier();
+      state.customWorkouts = {};
+      state.watchStepIdx = 0;
+      renderPhilosophies();
       renderStudio();
+    });
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const preset = SCHEDULE_PRESETS[btn.dataset.preset];
+        if (!preset) return;
+        state.availability = JSON.parse(JSON.stringify(preset.days));
+        state.customWorkouts = {};
+        renderStudio();
+      });
     });
 
     document.querySelectorAll("[data-distance]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.distanceKey = btn.dataset.distance;
         state.goalTime = DISTANCES[state.distanceKey].defaultTime;
+        renderStudio();
+      });
+    });
+
+    document.querySelectorAll("[data-unit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.unit = btn.dataset.unit;
         renderStudio();
       });
     });
@@ -1279,99 +1743,106 @@
       });
     });
 
-    document.querySelectorAll("[data-unit]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const nextUnit = btn.dataset.unit;
-        if (nextUnit !== state.unit && state.inputMode === "easy") {
-          const sec = parseTimeToSeconds(state.easyPace);
-          if (sec) {
-            const convertedMin =
-              nextUnit === "mi" ? (sec / 60) * KM_PER_MILE : sec / 60 / KM_PER_MILE;
-            state.easyPace = formatPace(convertedMin, "km");
-          }
-        }
-        state.unit = nextUnit;
-        renderStudio();
-      });
-    });
-
-    el("builder-pace-input").addEventListener("input", (e) => {
-      if (state.inputMode === "easy") state.easyPace = e.target.value;
+    el("builder-cal-input").addEventListener("input", (e) => {
+      if (state.inputMode === "vo2max") state.vo2maxInput = e.target.value;
+      else if (state.inputMode === "easy") state.easyPace = e.target.value;
       else state.goalTime = e.target.value;
       renderStudio();
     });
 
-    el("builder-max-hr").addEventListener("input", (e) => {
-      state.maxHr = e.target.value.trim();
+    el("builder-weeks").addEventListener("input", (e) => {
+      state.weeksCount = Number(e.target.value);
       renderStudio();
     });
 
-    el("builder-rest-hr").addEventListener("input", (e) => {
-      state.restingHr = e.target.value.trim();
+    el("builder-start-date").addEventListener("change", (e) => {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
+        state.startDate = e.target.value;
+        state.customWorkouts = {};
+        renderStudio();
+      }
+    });
+
+    el("builder-deload").addEventListener("change", (e) => {
+      state.deloadEvery = Number(e.target.value);
       renderStudio();
     });
 
-    el("builder-days").addEventListener("input", (e) => {
-      state.daysPerWeek = Number(e.target.value);
+    el("builder-blackouts").addEventListener("input", (e) => {
+      state.blackoutInput = e.target.value;
       renderStudio();
     });
 
-    document.querySelectorAll("[data-output-tab]").forEach((btn) => {
+    document.querySelectorAll("[data-out-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.outputTab = btn.dataset.outputTab;
+        state.outputTab = btn.dataset.outTab;
         renderStudio();
       });
     });
 
-    el("copy-output-btn").addEventListener("click", async () => {
-      const text = el("output-code").textContent;
-      const btn = el("copy-output-btn");
+    el("copy-btn").addEventListener("click", async () => {
+      const txt = el("output-code").textContent;
+      const btn = el("copy-btn");
       try {
-        await navigator.clipboard.writeText(text);
-        btn.textContent = "Copied";
+        await navigator.clipboard.writeText(txt);
       } catch (_) {
         const ta = document.createElement("textarea");
-        ta.value = text;
+        ta.value = txt;
         document.body.appendChild(ta);
         ta.select();
         document.execCommand("copy");
         document.body.removeChild(ta);
-        btn.textContent = "Copied";
       }
-      setTimeout(() => {
-        btn.textContent = "Copy";
-      }, 1600);
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = "Copy"; }, 1600);
     });
 
-    el("download-json-btn").addEventListener("click", () => {
-      const text = el("output-code").textContent;
-      const filename =
+    el("download-btn").addEventListener("click", () => {
+      const txt = el("output-code").textContent;
+      const name =
         state.outputTab === "json-single"
           ? "open-garmin-coach-workout.json"
-          : "open-garmin-coach-week.json";
-      const blob = new Blob([text + "\n"], { type: "application/json" });
+          : state.outputTab === "json-week"
+          ? `open-garmin-coach-week-${state.selectedWeekIdx + 1}.json`
+          : `open-garmin-coach-${state.weeksCount}wk-block.json`;
+      const blob = new Blob([txt + "\n"], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = filename;
+      a.download = name;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     });
 
-    document.querySelectorAll("[data-roadmap-filter]").forEach((btn) => {
+    document.querySelectorAll("[data-rm-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.roadmapFilter = btn.dataset.roadmapFilter;
+        state.roadmapFilter = btn.dataset.rmFilter;
         renderRoadmap();
       });
     });
+
+    el("use-phil-btn").addEventListener("click", () => el("studio").scrollIntoView({ behavior: "smooth" }));
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    initTheme();
+    let savedTheme = null;
+    try { savedTheme = localStorage.getItem(STORAGE_THEME_KEY); } catch (_) { savedTheme = null; }
+    applyTheme(savedTheme === "light" ? "light" : "dark");
+
+    const savedProfile = loadProfileLocal();
+    if (savedProfile) {
+      state.profile = savedProfile;
+      if (savedProfile.athlete?.vo2max_running) state.vo2maxInput = String(savedProfile.athlete.vo2max_running);
+      if (savedProfile.athlete?.max_hr) state.maxHr = String(savedProfile.athlete.max_hr);
+      if (savedProfile.athlete?.resting_hr) state.restingHr = String(savedProfile.athlete.resting_hr);
+    }
+
+    init3DWatchTilt();
     bindEvents();
-    renderPhilosophyDossier();
+    renderProfileSection();
+    renderPhilosophies();
     renderStudio();
     renderRoadmap();
   });
