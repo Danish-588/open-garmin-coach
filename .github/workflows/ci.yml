@@ -5,19 +5,19 @@ on: [push, pull_request]
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12", "3.13"]
 
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Get Python Version
-      id: python-version
-      run: echo "PYTHON_VERSION=$(cat .python-version)" >> $GITHUB_ENV
-
-    - name: Set up Python
+    - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@v5
       with:
-        python-version: ${{ env.PYTHON_VERSION }}
+        python-version: ${{ matrix.python-version }}
 
     - name: Install dependencies
       run: pip install -r requirements.txt
@@ -27,3 +27,53 @@ jobs:
 
     - name: Run linting checks
       run: make lint
+
+  validate-docs-app:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python 3.13
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+
+    - name: Set up Node.js 22
+      uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+
+    - name: Install package dependencies
+      run: pip install -r requirements.txt
+
+    - name: Syntax-check docs/app.js and cross-validate generated workouts against make_payload
+      run: |
+        node --check docs/app.js
+        node -e '
+        const app = require("./docs/app.js");
+        const items = [];
+        for (const philId of Object.keys(app.PHILOSOPHIES)) {
+          for (const [distKey, dist] of Object.entries(app.DISTANCES)) {
+            const zones = app.calculateZones({ distanceKey: distKey, inputMode: "goal", inputValue: dist.defaultTime, unit: "km" });
+            if (!zones) throw new Error("Failed zones for " + distKey);
+            for (const days of [3, 4, 5, 6, 7]) {
+              const week = app.generateSampleWeek({ philosophyId: philId, distanceKey: distKey, zones, daysPerWeek: days });
+              items.push(...app.buildBulkPayload(week).items);
+            }
+          }
+        }
+        process.stdout.write(JSON.stringify(items));
+        ' | python -c '
+        import json, sys
+        from datetime import datetime
+        from garmin_workouts_mcp.garmin_workout import make_payload
+        items = json.load(sys.stdin)
+        assert len(items) > 500
+        for item in items:
+            datetime.strptime(item["date"], "%Y-%m-%d")
+            payload = make_payload(item["workout"])
+            assert payload["estimatedDurationInSecs"] > 0
+        print(f"Validated {len(items)} generated docs workouts cleanly.")
+        '
