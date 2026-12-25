@@ -4,6 +4,22 @@ All notable changes to **open-garmin-coach** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] — 2026-12-25
+
+### Added
+- **RFC 5545 Calendar Export (`garmin_workouts_mcp/calendar_export.py`):**
+  - `export_block_to_ics` MCP tool and `open-garmin-coach export-ics <file> [--out] [--start-time HH:MM]` CLI command to export scheduled workouts into `.ics` files for Google Calendar, Apple Calendar, and Outlook.
+- **Race-Day Pacing & Fueling Strategy (`garmin_workouts_mcp/zones.py`):**
+  - `calculate_race_strategy` MCP tool and `open-garmin-coach pace -d <dist> -t <time> [--strategy] [--json]` CLI command generating checkpoint splits (`even`, `negative_split`, `conservative_start`) and carbohydrate/gel fueling cues for races >= 75 minutes.
+- **Calendar Conflict Detection (`garmin_workouts_mcp/main.py`):**
+  - `check_calendar_conflicts(dates)` MCP tool inspecting existing Garmin Connect calendar months before bulk-scheduling so new blocks never silently collide with existing workouts.
+
+### Changed
+- **Editorial Web Studio Redesign (`docs/`):**
+  - Replaced synthetic CSS 3D chrome and neon colors with a calm Swiss/Garmin palette (`#f6f5f2` warm studio paper, `#121417` ink, `#0066cc` Garmin blue, `#d97706` threshold amber + Dark mode) and `Inter` + `JetBrains Mono` typography.
+  - Added high-resolution **Garmin Forerunner 965** studio photography and editorial running photography (`docs/assets/`), plus real project, Garmin, and MCP reference links.
+  - Reorganized the workspace into 3 focused progressive-disclosure tabs: **Schedule** (HTML5 drag-and-drop 7-day weekly board, draggable workout template chips, per-day blackout/time caps, inline step editor), **Profile & Pacing** (local Garmin profile dropzone, VDOT/HR zones, race-day splits & fueling), and **Export & Sync** (MCP prompt, week/block JSON, and `.ics` download).
+
 ## [0.9.0] — 2026-12-25
 
 ### Added

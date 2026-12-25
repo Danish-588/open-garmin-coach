@@ -9,13 +9,13 @@
 
 `open-garmin-coach` is an open-source Model Context Protocol (MCP) server, VDOT pace & HR zone engine, and CLI for creating, updating, and scheduling structured Garmin Connect workouts through AI assistants like Antigravity or Claude.
 
-> **[Launch the Interactive Watch Simulator, VDOT Studio & Prompt Builder →](https://danish-588.github.io/open-garmin-coach/)**
-> Step through workouts on a live Garmin watch screen, calculate Daniels-Gilbert VDOT & Karvonen HR zones, explore 7 training philosophies, and copy MCP prompts or download validated JSON.
+> **[Launch the Interactive Training Studio →](https://danish-588.github.io/open-garmin-coach/)**
+> Drag-and-drop weekly schedule board, Garmin Forerunner 965 workout preview, local Garmin profile import, VDOT & HR zones, race-day negative-split & fueling planner, and one-click MCP prompt, JSON, or `.ics` calendar export.
 
 ```mermaid
 flowchart LR
-    A["Philosophy or Prompt"] --> B["AI Coach (Antigravity / Claude)"]
-    B -->|calculate_training_zones + bulk_upload| C["open-garmin-coach MCP"]
+    A["Schedule + Garmin Profile"] --> B["AI Coach (Antigravity / Claude)"]
+    B -->|zones + conflict check + bulk_upload| C["open-garmin-coach MCP"]
     C -->|garth API| D["Garmin Connect Calendar"]
     D -->|Auto Sync| E["Garmin Watch"]
 ```
@@ -39,7 +39,7 @@ pip install -e .
 | :--- | :--- | :--- |
 | **Local terminal (recommended)** | `open-garmin-coach login` | Prompts email, reads password via `getpass`, handles MFA, saves tokens to `~/.garth` (or `GARTH_HOME`). |
 | **Cloud / headless** | `open-garmin-coach login --export-token` | Prints a serialized `GARTH_TOKEN`. Store it in a secret/env var (never git); loaded in memory via `garth.client.loads`. |
-| **Offline CLI (no login)** | `open-garmin-coach zones` / `validate` | Calculate VDOT/HR zones or validate workout JSON locally without touching Garmin Connect. |
+| **Offline CLI (no login)** | `open-garmin-coach zones` / `pace` / `validate` / `export-ics` | Calculate VDOT/HR zones, race splits, validate workout JSON, or export `.ics` calendars locally without touching Garmin Connect. |
 
 ### 3. Connect Your MCP Client
 
@@ -63,6 +63,12 @@ open-garmin-coach profile --days 28 --out my-profile.json
 
 # Calculate VDOT pace zones + Karvonen HR zones (add --json for scripts)
 open-garmin-coach zones --distance 10k --time 45:00 --max-hr 190 --resting-hr 50
+
+# Build race-day negative-split checkpoints & gel fueling timeline
+open-garmin-coach pace --distance marathon --time 3:30:00 --strategy negative_split
+
+# Convert a bulk training plan JSON into an .ics file for Google/Apple Calendar
+open-garmin-coach export-ics examples/bulk_week_schedule.json --start-time 06:30 --out training.ics
 
 # Validate single or bulk workout JSON files offline before uploading
 open-garmin-coach validate examples/daniels_threshold.json examples/bulk_week_schedule.json
@@ -134,18 +140,21 @@ open-garmin-coach --version
 <details>
 <summary><strong>2. Bulk Upload &amp; Schedule a Full Multi-Week Block</strong></summary>
 
-Use `generate_training_block` (1–16 weeks around your custom Mon–Sun availability, per-day time caps, and blackout dates) and pass its `bulk_payload`—or [`examples/bulk_week_schedule.json`](examples/bulk_week_schedule.json)—to `bulk_upload_and_schedule_workouts`. Every entry is validated locally before calling Garmin Connect, requests are paced (`delay_seconds=1.0`), and the report returns every `workoutId`, `workoutScheduleId`, and any partial failure.
+Use `generate_training_block` (1–16 weeks around your custom Mon–Sun availability, per-day time caps, and blackout dates), inspect existing dates with `check_calendar_conflicts`, optionally export an `.ics` file via `export_block_to_ics`, and pass the `bulk_payload`—or [`examples/bulk_week_schedule.json`](examples/bulk_week_schedule.json)—to `bulk_upload_and_schedule_workouts`. Every entry is validated locally before calling Garmin Connect, requests are paced (`delay_seconds=1.0`), and the report returns every `workoutId`, `workoutScheduleId`, and any partial failure.
 
 </details>
 
-## MCP Tools
+## MCP Tools (21 Total)
 
 | Tool | Purpose |
 | :--- | :--- |
 | `get_athlete_profile` | Unified Garmin snapshot: VO2max, resting/max HR, training status, HRV, PRs, and rolling N-day activity history |
 | `get_training_readiness` / `get_personal_records` | Daily readiness, HRV, wellness summary, and Garmin Connect PRs for adaptive coaching |
 | `calculate_training_zones` | Deterministic Daniels-Gilbert VDOT pace zones (`min_per_km_range`), race predictions, and optional HR zones |
+| `calculate_race_strategy` | Race-day checkpoint splits (`even`, `negative_split`, `conservative_start`) and carbohydrate fueling timeline |
 | `generate_training_block` | Schedule-first 1–16 week periodized block builder honoring per-day availability, time caps, and blackout dates |
+| `check_calendar_conflicts` | Inspect Garmin Connect calendar dates before bulk-scheduling to catch existing workouts |
+| `export_block_to_ics` | Convert a scheduled training block into an RFC 5545 `.ics` file for Google, Apple, or Outlook Calendar |
 | `bulk_upload_and_schedule_workouts` | Upload & schedule a full block with local pre-validation, request pacing, and partial-failure reporting |
 | `upload_workout` / `update_workout` | Create or update structured workouts (with workout-level `description`, repeats, pace/HR/power/cadence/speed targets) |
 | `schedule_workout` / `unschedule_workout` | Place workouts on a `YYYY-MM-DD` calendar date or remove scheduled instances without deleting templates |
@@ -157,7 +166,7 @@ Use `generate_training_block` (1–16 weeks around your custom Mon–Sun availab
 ## Disclaimer & Auth Note
 
 - Unofficial open-source project; not affiliated with or endorsed by Garmin Ltd.
-- Currently pins `garth==0.6.3` (avoiding `garth` 0.8.0 HTTP 429 login failures). Because upstream `garth` is unmaintained, replacing the auth backend is prioritized on our [Roadmap](https://danish-588.github.io/open-garmin-coach/#roadmap) ahead of PyPI publication.
+- Currently pins `garth==0.6.3` (avoiding `garth` 0.8.0 HTTP 429 login failures). Because upstream `garth` is unmaintained, replacing the auth backend is prioritized on our [Roadmap](https://github.com/Danish-588/open-garmin-coach/issues) ahead of PyPI publication.
 
 ## Community, Credits & License
 
