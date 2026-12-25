@@ -13,6 +13,12 @@ from fastmcp import FastMCP
 
 from . import __version__
 from .garmin_workout import make_payload
+from .planner import build_training_block
+from .profile import (
+    fetch_athlete_profile,
+    fetch_personal_records,
+    fetch_training_readiness,
+)
 from .zones import compute_training_zones, format_duration
 
 LIST_WORKOUTS_ENDPOINT = "/workout-service/workouts"
@@ -321,6 +327,106 @@ def calculate_training_zones(
         time=time,
         max_hr=max_hr,
         resting_hr=resting_hr,
+    )
+
+
+@mcp.tool
+def get_athlete_profile(days: int = 28) -> dict:
+    """
+    Fetch a comprehensive Garmin Connect athlete profile snapshot for personalized coaching:
+    running/cycling VO2max, resting & max HR, weight, training status, HRV, daily summary,
+    personal records, and a rolling N-day activity history summary (weekly volume, longest run,
+    average pace, sport breakdown).
+
+    Missing watch metrics degrade gracefully to None with a `warnings` list.
+
+    Args:
+        days: Lookback window in days for activity history aggregation (1-365, default=28).
+
+    Returns:
+        Structured athlete profile dictionary ready for AI coaching or importing into the
+        open-garmin-coach web app.
+    """
+    return fetch_athlete_profile(days=days)
+
+
+@mcp.tool
+def get_training_readiness(date: str | None = None) -> dict:
+    """
+    Fetch daily Garmin Connect training readiness, training status, HRV, and wellness summary
+    so an AI coach can adapt today's workout to real recovery.
+
+    Args:
+        date: Optional ISO date string (YYYY-MM-DD). Defaults to today.
+
+    Returns:
+        Dictionary with `date`, `readiness`, `training_status`, `hrv`, `daily_summary`,
+        and any `warnings`.
+    """
+    return fetch_training_readiness(target_date=date)
+
+
+@mcp.tool
+def get_personal_records() -> dict:
+    """
+    Fetch Garmin Connect personal records (5K, 10K, Half Marathon, Marathon, longest run, etc.)
+    to calibrate training paces from real race history.
+
+    Returns:
+        Dictionary containing `display_name`, `records`, and any `warnings`.
+    """
+    return fetch_personal_records()
+
+
+@mcp.tool
+def generate_training_block(
+    philosophy: str = "daniels",
+    distance: str = "marathon",
+    time: str = "3:30:00",
+    weeks: int = 8,
+    start_date: str | None = None,
+    availability: dict | None = None,
+    blackout_dates: list[str] | None = None,
+    max_hr: int | None = None,
+    resting_hr: int | None = None,
+    deload_every: int = 4,
+) -> dict:
+    """
+    Generate a flexible, multi-week (1-16 weeks) periodized training block built around
+    the athlete's real weekly availability, per-day time budgets, and blackout dates.
+
+    Returns a complete `bulk_payload` validated through `make_payload()` that can be
+    passed straight to `bulk_upload_and_schedule_workouts` (or customized first).
+
+    Args:
+        philosophy: Training methodology ('daniels', 'pfitzinger', 'higdon', 'polarized',
+            'hansons', 'norwegian', or 'trail').
+        distance: Goal/calibration race distance ('5k', '10k', 'half', 'marathon', '50k', or km).
+        time: Race time in 'MM:SS' or 'H:MM:SS' format to derive VDOT zones.
+        weeks: Number of weeks to generate (1-16, default=8).
+        start_date: Optional Monday ISO date (YYYY-MM-DD). Defaults to next Monday.
+        availability: Optional Mon-Sun schedule mapping each weekday ('mon'..'sun') to
+            `{"slot": "off"|"easy"|"quality"|"long"|"cross", "max_minutes": int}` (or slot string).
+        blackout_dates: Optional list of ISO dates (YYYY-MM-DD) when workouts should be skipped.
+        max_hr: Optional max heart rate (bpm) for HR zone calibration.
+        resting_hr: Optional resting heart rate (bpm) for Karvonen HRR zones.
+        deload_every: Insert a cutback/deload week every N weeks (default=4).
+
+    Returns:
+        Summary with `vdot`, `pace_zones`, `hr_zones`, `week_summaries`,
+        `skipped_blackout_dates`, and `bulk_payload`.
+    """
+    return build_training_block(
+        philosophy=philosophy,
+        distance=distance,
+        time=time,
+        weeks=weeks,
+        start_date=start_date,
+        availability=availability,
+        blackout_dates=blackout_dates,
+        max_hr=max_hr,
+        resting_hr=resting_hr,
+        deload_every=deload_every,
     )
 
 
@@ -810,6 +916,32 @@ def cli_zones(
     return 0
 
 
+def cli_profile(days: int = 28, out_path: str | None = None) -> int:
+    """Authenticate and export a local Garmin athlete profile JSON snapshot."""
+    login()
+    try:
+        snapshot = fetch_athlete_profile(days=days)
+    except Exception as e:  # noqa: BLE001
+        print(f"Error fetching Garmin profile: {e}", file=sys.stderr)
+        return 1
+
+    rendered = json.dumps(snapshot, indent=2)
+    if out_path:
+        target = Path(out_path)
+        target.write_text(rendered + "\n", encoding="utf-8")
+        athlete = snapshot["athlete"]
+        hist = snapshot["history"]
+        print(
+            f"Saved Garmin profile snapshot to {target} "
+            f"(VO2max: {athlete['vo2max_running']}, {hist['total_activities']} activities "
+            f"in {days}d, {hist['avg_weekly_run_km']} km/wk)."
+        )
+        print("Tip: Keep this file out of git. Import it locally in the open-garmin-coach web app.")
+    else:
+        print(rendered)
+    return 0
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     """Build the CLI argument parser for open-garmin-coach."""
     parser = argparse.ArgumentParser(
@@ -882,6 +1014,22 @@ def build_arg_parser() -> argparse.ArgumentParser:
         dest="as_json",
         help="Output machine-readable JSON.",
     )
+
+    profile_parser = subparsers.add_parser(
+        "profile",
+        help="Export your Garmin VO2max, HR, PRs, and recent activity history as local JSON for the web app.",
+    )
+    profile_parser.add_argument(
+        "--days",
+        type=int,
+        default=28,
+        help="Activity history lookback window in days (default: 28).",
+    )
+    profile_parser.add_argument(
+        "--out",
+        default=None,
+        help="Write JSON snapshot to a local file instead of stdout (never commit to git).",
+    )
     return parser
 
 
@@ -908,6 +1056,12 @@ def main(argv: list[str] | None = None):
             resting_hr=args.resting_hr,
             as_json=args.as_json,
         )
+        if exit_code != 0:
+            sys.exit(exit_code)
+        return
+
+    if args.command == "profile":
+        exit_code = cli_profile(days=args.days, out_path=args.out)
         if exit_code != 0:
             sys.exit(exit_code)
         return
