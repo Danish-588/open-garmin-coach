@@ -4,11 +4,16 @@ const path = require("path");
 const fs = require("fs");
 const express = require("express");
 const admin = require("firebase-admin");
+const garminBridge = require("./garmin-bridge");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.K_SERVICE ? "0.0.0.0" : "127.0.0.1";
 const DOCS_DIR = path.join(__dirname, "docs");
+
+// Per-user in-memory Garmin sessions keyed by verified Firebase UID (never logged or persisted in plaintext)
+const garminSessions = new Map();
+const pendingMfaMap = new Map();
 
 // Initialize Firebase Admin SDK for verifying client ID tokens on protected API routes
 let firebaseConfig = {};
@@ -162,6 +167,106 @@ app.post("/api/coach", requireFirebaseUser, async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ error: err instanceof Error ? err.message : "Coach request failed" });
+  }
+});
+
+// ---------------- Garmin Connect API Routes (scoped per verified Firebase UID) ----------------
+
+app.get("/api/garmin/status", requireFirebaseUser, async (req, res) => {
+  const sess = garminSessions.get(req.user.uid);
+  if (!sess) return res.json({ connected: false, profile: null });
+  return res.json({ connected: true, profile: sess.profile || null });
+});
+
+app.post("/api/garmin/login", requireFirebaseUser, async (req, res) => {
+  try {
+    const { email = "", password = "", domain = "garmin.com" } = req.body || {};
+    if (!email.trim() || !password) {
+      return res.status(400).json({ error: "Enter both your Garmin Connect email and password." });
+    }
+    const allowedDomain = domain === "garmin.cn" ? "garmin.cn" : "garmin.com";
+    const result = await garminBridge.startGarminLogin(email.trim(), password, allowedDomain);
+    if (result.status === "needs_mfa") {
+      pendingMfaMap.set(req.user.uid, result.pendingMfa);
+      return res.json({ status: "needs_mfa" });
+    }
+    const session = { ...result.tokens, connectedAt: Date.now() };
+    session.profile = await garminBridge.fetchGarminProfile(session);
+    garminSessions.set(req.user.uid, session);
+    pendingMfaMap.delete(req.user.uid);
+    return res.json({ status: "connected", profile: session.profile });
+  } catch (err) {
+    return res.status(400).json({ error: err instanceof Error ? err.message : "Garmin sign in failed." });
+  }
+});
+
+app.post("/api/garmin/mfa", requireFirebaseUser, async (req, res) => {
+  try {
+    const pending = pendingMfaMap.get(req.user.uid);
+    if (!pending || Date.now() - pending.createdAt > 5 * 60 * 1000) {
+      pendingMfaMap.delete(req.user.uid);
+      return res.status(400).json({ error: "MFA challenge expired. Please sign in again." });
+    }
+    const code = String(req.body?.code || "").trim();
+    if (!code) return res.status(400).json({ error: "Enter the 6 digit verification code from Garmin." });
+    const result = await garminBridge.completeGarminMfa(pending, code);
+    const session = { ...result.tokens, connectedAt: Date.now() };
+    session.profile = await garminBridge.fetchGarminProfile(session);
+    garminSessions.set(req.user.uid, session);
+    pendingMfaMap.delete(req.user.uid);
+    return res.json({ status: "connected", profile: session.profile });
+  } catch (err) {
+    return res.status(400).json({ error: err instanceof Error ? err.message : "MFA verification failed." });
+  }
+});
+
+app.post("/api/garmin/import-token", requireFirebaseUser, async (req, res) => {
+  try {
+    const rawToken = String(req.body?.token || "").trim();
+    if (!rawToken) return res.status(400).json({ error: "Paste your GARTH_TOKEN string first." });
+    const tokens = await garminBridge.importGarthToken(rawToken);
+    const session = { ...tokens, connectedAt: Date.now() };
+    session.profile = await garminBridge.fetchGarminProfile(session);
+    garminSessions.set(req.user.uid, session);
+    pendingMfaMap.delete(req.user.uid);
+    return res.json({ status: "connected", profile: session.profile });
+  } catch (err) {
+    return res.status(400).json({ error: err instanceof Error ? err.message : "Could not import Garmin token." });
+  }
+});
+
+app.post("/api/garmin/disconnect", requireFirebaseUser, (req, res) => {
+  garminSessions.delete(req.user.uid);
+  pendingMfaMap.delete(req.user.uid);
+  return res.json({ ok: true });
+});
+
+app.get("/api/garmin/calendar", requireFirebaseUser, async (req, res) => {
+  try {
+    const sess = garminSessions.get(req.user.uid);
+    if (!sess) return res.status(401).json({ error: "Connect Garmin first to load your Garmin calendar." });
+    const now = new Date();
+    const year = Math.max(2015, Math.min(2035, Number(req.query.year) || now.getFullYear()));
+    const month = Math.max(0, Math.min(11, Number(req.query.month ?? now.getMonth())));
+    const items = await garminBridge.fetchGarminCalendar(sess, year, month);
+    return res.json({ items });
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : "Could not load Garmin calendar." });
+  }
+});
+
+app.post("/api/garmin/push", requireFirebaseUser, async (req, res) => {
+  try {
+    const sess = garminSessions.get(req.user.uid);
+    if (!sess) return res.status(401).json({ error: "Connect Garmin first to send workouts to your watch." });
+    const { workout, date = null } = req.body || {};
+    if (!workout || !Array.isArray(workout.steps) || workout.steps.length === 0) {
+      return res.status(400).json({ error: "Workout must include at least one step." });
+    }
+    const result = await garminBridge.pushAndScheduleWorkout(sess, workout, date);
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : "Could not push workout to Garmin." });
   }
 });
 

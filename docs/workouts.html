@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -23,6 +23,7 @@
         <a class="nav-link" href="learn.html">Learn</a>
       </nav>
       <div class="nav-actions">
+        <button id="garmin-connect-btn" class="btn btn-secondary btn-sm">Connect Garmin</button>
         <button id="open-prefs-modal" class="btn btn-secondary btn-sm">Preferences</button>
         <button id="open-coach-drawer" class="btn btn-secondary btn-sm">Ask Coach</button>
         <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">◐</button>
@@ -37,7 +38,7 @@
     <section class="page-head">
       <div>
         <h1>Workout Studio &amp; Calendar</h1>
-        <p class="muted">Drag sessions onto any day, sculpt structured workouts with one click zone presets, and save straight to your account.</p>
+        <p class="muted">Drag sessions onto any day, sculpt structured workouts with one click zone presets, and send them straight to your Garmin watch.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <div class="segmented" role="group" aria-label="Units">
@@ -46,6 +47,19 @@
         </div>
         <button id="w-export-ics" class="btn btn-secondary btn-sm">Export .ics</button>
         <button id="w-copy-bulk" class="btn btn-secondary btn-sm">Copy Bulk JSON</button>
+      </div>
+    </section>
+
+    <!-- LIVE GARMIN PROFILE STRIP (shown once Garmin Connect is linked) -->
+    <section id="garmin-profile-bar" class="garmin-profile-bar hidden" aria-label="Connected Garmin profile">
+      <div class="garmin-profile-left">
+        <span class="garmin-live-dot" aria-hidden="true"></span>
+        <strong id="gp-name">Garmin Connected</strong>
+        <span id="gp-stats" class="mono muted" style="font-size:12px;"></span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="gp-sync-cal-btn" class="btn btn-secondary btn-xs">Sync Garmin Calendar</button>
+        <button id="gp-manage-btn" class="btn btn-ghost btn-xs">Manage</button>
       </div>
     </section>
 
@@ -186,6 +200,7 @@
 
         <div class="builder-actions">
           <button id="b-save-btn" class="btn btn-primary btn-sm" style="flex:1;">Save to Calendar</button>
+          <button id="b-push-garmin-btn" class="btn btn-secondary btn-sm">Send to Watch</button>
           <button id="b-copy-json" class="btn btn-secondary btn-sm">Copy JSON</button>
           <button id="b-copy-prompt" class="btn btn-secondary btn-sm">Copy AI Prompt</button>
         </div>
@@ -197,6 +212,94 @@
       </aside>
     </section>
   </main>
+
+  <!-- CONNECT GARMIN MODAL -->
+  <div id="garmin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="garmin-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="garmin-modal-title">Connect Garmin</h2>
+          <p class="muted" style="font-size:12.5px;margin-top:2px;">Pull your Garmin calendar and VO2max, and send workouts straight to your watch.</p>
+        </div>
+        <button id="close-garmin-modal" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div id="garmin-connected-panel" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="garmin-status-card">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="garmin-live-dot" aria-hidden="true"></span>
+            <div>
+              <strong id="gm-connected-name" style="font-size:15px;">Garmin Connected</strong>
+              <div id="gm-connected-meta" class="muted mono" style="font-size:12px;margin-top:2px;"></div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:8px;">
+          <button id="gm-disconnect-btn" class="btn btn-danger btn-sm">Disconnect Garmin</button>
+          <button id="gm-sync-now-btn" class="btn btn-primary btn-sm">Sync Calendar Now</button>
+        </div>
+      </div>
+
+      <div id="garmin-signin-panel" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="segmented" role="tablist" aria-label="Garmin sign in method" style="align-self:flex-start;">
+          <button type="button" id="gm-tab-creds" class="seg-btn active" role="tab">Garmin Sign In</button>
+          <button type="button" id="gm-tab-token" class="seg-btn" role="tab">Session Token</button>
+        </div>
+
+        <form id="gm-creds-form" style="display:flex;flex-direction:column;gap:12px;">
+          <label class="field">
+            <span>Garmin Email</span>
+            <input id="gm-email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          </label>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:10px;">
+            <label class="field">
+              <span>Garmin Password</span>
+              <input id="gm-password" type="password" autocomplete="current-password" placeholder="••••••••••••" required />
+            </label>
+            <label class="field">
+              <span>Region</span>
+              <select id="gm-domain">
+                <option value="garmin.com" selected>Global</option>
+                <option value="garmin.cn">China</option>
+              </select>
+            </label>
+          </div>
+          <p class="muted" style="font-size:11.5px;line-height:1.5;">
+            Your password is sent over HTTPS only to obtain a temporary Garmin session token and is never stored.
+          </p>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button id="gm-login-submit" type="submit" class="btn btn-primary btn-sm">Connect Garmin</button>
+          </div>
+        </form>
+
+        <form id="gm-mfa-form" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <label class="field">
+            <span>Garmin Verification Code (MFA)</span>
+            <input id="gm-mfa-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter 6 digit code" />
+          </label>
+          <div style="display:flex;justify-content:space-between;gap:8px;">
+            <button id="gm-mfa-back" type="button" class="btn btn-ghost btn-sm">Back</button>
+            <button id="gm-mfa-submit" type="submit" class="btn btn-primary btn-sm">Verify &amp; Connect</button>
+          </div>
+        </form>
+
+        <form id="gm-token-form" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <label class="field">
+            <span>Garmin Session Token (GARTH_TOKEN)</span>
+            <textarea id="gm-token-input" rows="4" class="mono" style="font-size:11.5px;" placeholder="Paste base64 token from open-garmin-coach login --export-token"></textarea>
+          </label>
+          <p class="muted" style="font-size:11.5px;line-height:1.5;">
+            Useful if Garmin temporarily rate limits cloud sign in. Generate once on your laptop with <code class="mono">open-garmin-coach login --export-token</code>.
+          </p>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button id="gm-token-submit" type="submit" class="btn btn-primary btn-sm">Connect with Token</button>
+          </div>
+        </form>
+
+        <div id="gm-error" class="gm-error hidden" role="alert"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- ATHLETE PREFERENCES MODAL -->
   <div id="prefs-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="prefs-modal-title">
@@ -266,7 +369,7 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=14"></script>
-  <script defer src="app.js?v=14"></script>
+  <script type="module" src="firebase-client.js?v=15"></script>
+  <script defer src="app.js?v=15"></script>
 </body>
 </html>

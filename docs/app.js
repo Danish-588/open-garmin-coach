@@ -652,6 +652,9 @@
         selectedId: null,
         draft: null,
         drag: null,
+        garminConnected: false,
+        garminProfile: null,
+        garminItems: [],
       };
 
       const generateMultiWeek = () => {
@@ -735,12 +738,24 @@
         const totalMin = visEntries.reduce((acc, e) => acc + estimateWorkoutMinutes(e.workout), 0);
         $("w-cal-summary").textContent = `${visEntries.length} runs · ${Math.floor(totalMin / 60)}h ${totalMin % 60}m`;
 
+        const garminByDate = {};
+        for (const g of st.garminItems || []) (garminByDate[g.date] ||= []).push(g);
+
         grid.innerHTML = dates
           .map((d) => {
             const iso = isoDate(d);
             const other = st.calMode === "month" && d.getMonth() !== m ? " other-month" : "";
             const todayCls = iso === todayIso ? " today" : "";
             const wkCls = st.calMode === "week" ? " week-mode" : "";
+            const garminChips = (garminByDate[iso] || [])
+              .map((g) => {
+                const meta = g.distanceKm ? `${g.distanceKm}k` : g.durationSecs ? `${Math.round(g.durationSecs / 60)}m` : "Garmin";
+                return `<div class="cal-chip garmin-done" title="Synced from Garmin Connect: ${esc(g.title)}">
+                  <span class="cal-chip-title">✓ ${esc(g.title)}</span>
+                  <span class="cal-chip-meta mono">${esc(meta)}</span>
+                </div>`;
+              })
+              .join("");
             const chips = (byDate[iso] || [])
               .map((e) => {
                 const kind = classifyWorkout(e.workout);
@@ -756,7 +771,7 @@
                 <span class="cal-day-num mono">${d.getDate()}</span>
                 <button class="cal-add-btn" data-add="${iso}" title="New workout on ${iso}">+</button>
               </div>
-              ${chips}
+              ${garminChips}${chips}
             </div>`;
           })
           .join("");
@@ -1234,6 +1249,8 @@
             renderBuilder();
           })
         );
+        enhanceCustomSelects(list);
+        syncCustomSelect($("b-sport"));
       };
 
       // Bindings
@@ -1547,6 +1564,281 @@
         showToast("Downloaded .ics calendar ✓");
       });
 
+      // ---------------- CONNECT GARMIN MODAL, CALENDAR SYNC & SEND TO WATCH ----------------
+      const garminModal = $("garmin-modal");
+      const showGmError = (msg) => {
+        const box = $("gm-error");
+        if (!box) return;
+        if (!msg) {
+          box.textContent = "";
+          box.classList.add("hidden");
+        } else {
+          box.textContent = msg;
+          box.classList.remove("hidden");
+        }
+      };
+
+      const renderGarminStatus = () => {
+        const navBtn = $("garmin-connect-btn");
+        const bar = $("garmin-profile-bar");
+        const connPanel = $("garmin-connected-panel");
+        const signPanel = $("garmin-signin-panel");
+        const p = st.garminProfile;
+        if (st.garminConnected) {
+          if (navBtn) {
+            navBtn.textContent = "Garmin ✓";
+            navBtn.classList.add("garmin-linked");
+          }
+          const stats = [];
+          if (p?.vo2max) stats.push(`VO2max ${p.vo2max}`);
+          if (p?.restingHr) stats.push(`RHR ${p.restingHr} bpm`);
+          if (p?.weeklyKm) stats.push(`${p.weeklyKm} km (7d)`);
+          const statStr = stats.join(" · ") || "Connected to Garmin Connect";
+          if (bar) {
+            bar.classList.remove("hidden");
+            $("gp-name").textContent = p?.displayName || "Garmin Connected";
+            $("gp-stats").textContent = statStr;
+          }
+          if (connPanel && signPanel) {
+            connPanel.classList.remove("hidden");
+            signPanel.classList.add("hidden");
+            $("gm-connected-name").textContent = p?.displayName || "Garmin Connected";
+            $("gm-connected-meta").textContent = statStr;
+          }
+        } else {
+          if (navBtn) {
+            navBtn.textContent = "Connect Garmin";
+            navBtn.classList.remove("garmin-linked");
+          }
+          if (bar) bar.classList.add("hidden");
+          if (connPanel && signPanel) {
+            connPanel.classList.add("hidden");
+            signPanel.classList.remove("hidden");
+          }
+        }
+      };
+
+      const garminAuthedFetch = async (url, opts = {}) => {
+        const token = window.OGCFirebase ? await window.OGCFirebase.getIdToken() : null;
+        if (!token) throw new Error("Sign in with Google first to link your Garmin session.");
+        const resp = await fetch(url, {
+          ...opts,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            ...(opts.headers || {}),
+          },
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error || `Request failed (${resp.status})`);
+        return data;
+      };
+
+      const syncGarminCalendar = async () => {
+        if (!st.garminConnected) return;
+        try {
+          const y = st.cursor.getFullYear();
+          const m = st.cursor.getMonth();
+          const data = await garminAuthedFetch(`/api/garmin/calendar?year=${y}&month=${m}`);
+          st.garminItems = Array.isArray(data.items) ? data.items : [];
+          renderCalendar();
+          showToast(`Synced ${st.garminItems.length} Garmin calendar items ✓`);
+        } catch (err) {
+          showToast(err.message || "Could not sync Garmin calendar");
+        }
+      };
+
+      const checkGarminStatus = async () => {
+        if (!window.OGCFirebase?.auth?.currentUser) return;
+        try {
+          const data = await garminAuthedFetch("/api/garmin/status");
+          st.garminConnected = Boolean(data.connected);
+          st.garminProfile = data.profile || null;
+          renderGarminStatus();
+          if (st.garminConnected) syncGarminCalendar();
+        } catch {
+          // ignore silent check
+        }
+      };
+
+      const openGarminModal = () => {
+        if (!garminModal) return;
+        showGmError("");
+        renderGarminStatus();
+        garminModal.classList.remove("hidden");
+      };
+
+      if (garminModal) {
+        $("garmin-connect-btn")?.addEventListener("click", openGarminModal);
+        $("gp-manage-btn")?.addEventListener("click", openGarminModal);
+        $("gp-sync-cal-btn")?.addEventListener("click", syncGarminCalendar);
+        $("gm-sync-now-btn")?.addEventListener("click", async () => {
+          await syncGarminCalendar();
+          garminModal.classList.add("hidden");
+        });
+        $("close-garmin-modal")?.addEventListener("click", () => garminModal.classList.add("hidden"));
+        garminModal.addEventListener("click", (e) => {
+          if (e.target === garminModal) garminModal.classList.add("hidden");
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") garminModal.classList.add("hidden");
+        });
+
+        $("gm-tab-creds")?.addEventListener("click", () => {
+          $("gm-tab-creds").classList.add("active");
+          $("gm-tab-token").classList.remove("active");
+          $("gm-creds-form").classList.remove("hidden");
+          $("gm-mfa-form").classList.add("hidden");
+          $("gm-token-form").classList.add("hidden");
+          showGmError("");
+        });
+        $("gm-tab-token")?.addEventListener("click", () => {
+          $("gm-tab-token").classList.add("active");
+          $("gm-tab-creds").classList.remove("active");
+          $("gm-token-form").classList.remove("hidden");
+          $("gm-creds-form").classList.add("hidden");
+          $("gm-mfa-form").classList.add("hidden");
+          showGmError("");
+        });
+        $("gm-mfa-back")?.addEventListener("click", () => {
+          $("gm-mfa-form").classList.add("hidden");
+          $("gm-creds-form").classList.remove("hidden");
+          showGmError("");
+        });
+
+        $("gm-creds-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          showGmError("");
+          const btn = $("gm-login-submit");
+          btn.disabled = true;
+          btn.textContent = "Connecting…";
+          try {
+            const data = await garminAuthedFetch("/api/garmin/login", {
+              method: "POST",
+              body: JSON.stringify({
+                email: $("gm-email").value.trim(),
+                password: $("gm-password").value,
+                domain: $("gm-domain").value,
+              }),
+            });
+            $("gm-password").value = "";
+            if (data.status === "needs_mfa") {
+              $("gm-creds-form").classList.add("hidden");
+              $("gm-mfa-form").classList.remove("hidden");
+              $("gm-mfa-code").focus();
+            } else {
+              st.garminConnected = true;
+              st.garminProfile = data.profile || null;
+              renderGarminStatus();
+              garminModal.classList.add("hidden");
+              showToast("Connected to Garmin Connect ✓");
+              await syncGarminCalendar();
+            }
+          } catch (err) {
+            handleAuthUiError(err);
+            showGmError(err.message || "Could not connect to Garmin.");
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Connect Garmin";
+          }
+        });
+
+        $("gm-mfa-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          showGmError("");
+          const btn = $("gm-mfa-submit");
+          btn.disabled = true;
+          btn.textContent = "Verifying…";
+          try {
+            const data = await garminAuthedFetch("/api/garmin/mfa", {
+              method: "POST",
+              body: JSON.stringify({ code: $("gm-mfa-code").value.trim() }),
+            });
+            $("gm-mfa-code").value = "";
+            st.garminConnected = true;
+            st.garminProfile = data.profile || null;
+            renderGarminStatus();
+            garminModal.classList.add("hidden");
+            showToast("Connected to Garmin Connect ✓");
+            await syncGarminCalendar();
+          } catch (err) {
+            showGmError(err.message || "MFA verification failed.");
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Verify & Connect";
+          }
+        });
+
+        $("gm-token-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          showGmError("");
+          const btn = $("gm-token-submit");
+          btn.disabled = true;
+          btn.textContent = "Connecting…";
+          try {
+            const data = await garminAuthedFetch("/api/garmin/import-token", {
+              method: "POST",
+              body: JSON.stringify({ token: $("gm-token-input").value.trim() }),
+            });
+            $("gm-token-input").value = "";
+            st.garminConnected = true;
+            st.garminProfile = data.profile || null;
+            renderGarminStatus();
+            garminModal.classList.add("hidden");
+            showToast("Connected to Garmin Connect ✓");
+            await syncGarminCalendar();
+          } catch (err) {
+            handleAuthUiError(err);
+            showGmError(err.message || "Could not import Garmin token.");
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Connect with Token";
+          }
+        });
+
+        $("gm-disconnect-btn")?.addEventListener("click", async () => {
+          try {
+            await garminAuthedFetch("/api/garmin/disconnect", { method: "POST" });
+            st.garminConnected = false;
+            st.garminProfile = null;
+            st.garminItems = [];
+            renderGarminStatus();
+            renderCalendar();
+            garminModal.classList.add("hidden");
+            showToast("Disconnected Garmin Connect");
+          } catch (err) {
+            showToast(err.message || "Could not disconnect");
+          }
+        });
+      }
+
+      $("b-push-garmin-btn")?.addEventListener("click", async () => {
+        if (!st.garminConnected) {
+          openGarminModal();
+          return;
+        }
+        if (!st.draft?.workout?.steps?.length) return showToast("Add at least one step first");
+        const btn = $("b-push-garmin-btn");
+        btn.disabled = true;
+        btn.textContent = "Sending…";
+        try {
+          const data = await garminAuthedFetch("/api/garmin/push", {
+            method: "POST",
+            body: JSON.stringify({
+              workout: cleanWorkoutForExport(st.draft.workout),
+              date: st.draft.date || null,
+            }),
+          });
+          showToast(`Sent to Garmin Connect${data.date ? ` for ${data.date}` : ""} ✓`);
+          await syncGarminCalendar();
+        } catch (err) {
+          showToast(err.message || "Could not send workout to Garmin");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Send to Watch";
+        }
+      });
+
       // Init preview state (for visitors before sign in; replaced by Firestore data once signed in)
       generateMultiWeek();
       renderTemplates();
@@ -1557,7 +1849,16 @@
       const attachCloud = () => {
         if (!window.OGCFirebase) return;
         window.OGCFirebase.subscribeUserData({
-          onAuth: (user) => updateAuthButton(user),
+          onAuth: (user) => {
+            updateAuthButton(user);
+            if (user) checkGarminStatus();
+            else {
+              st.garminConnected = false;
+              st.garminProfile = null;
+              st.garminItems = [];
+              renderGarminStatus();
+            }
+          },
           onWorkouts: (items) => {
             if (items.length > 0) {
               st.entries = items;
@@ -1587,6 +1888,7 @@
             if ($("p-easy-hr")) $("p-easy-hr").value = String(p.easyHrCap || 0);
             if ($("p-commitments") && p.commitments?.[0]?.label) $("p-commitments").value = p.commitments[0].label;
             if ($("p-race-date") && p.races?.[0]?.date) $("p-race-date").value = p.races[0].date;
+            syncAllCustomSelects();
             renderTemplates();
             renderBuilder();
           },
@@ -1779,6 +2081,117 @@
       renderRaceCalc();
     }
 
+    /* -------- COHESIVE CUSTOM DROPDOWN ENHANCER -------- */
+    let _ogcSelectGlobalBound = false;
+    function closeAllCustomSelects(except = null) {
+      document.querySelectorAll(".ogc-select.open").forEach((el) => {
+        if (el !== except) {
+          el.classList.remove("open", "drop-up");
+          el.querySelector(".ogc-select-trigger")?.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    function syncCustomSelect(sel) {
+      if (!sel || !sel._ogcSync) return;
+      sel._ogcSync();
+    }
+
+    function syncAllCustomSelects(root = document) {
+      root.querySelectorAll("select").forEach((sel) => syncCustomSelect(sel));
+    }
+
+    function enhanceCustomSelects(root = document) {
+      if (!_ogcSelectGlobalBound) {
+        _ogcSelectGlobalBound = true;
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest(".ogc-select")) closeAllCustomSelects();
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") closeAllCustomSelects();
+        });
+      }
+
+      root.querySelectorAll("select").forEach((sel) => {
+        if (sel.dataset.ogcEnhanced === "1") {
+          syncCustomSelect(sel);
+          return;
+        }
+        sel.dataset.ogcEnhanced = "1";
+        sel.classList.add("ogc-native-hidden");
+        sel.tabIndex = -1;
+
+        const wrap = document.createElement("div");
+        wrap.className = "ogc-select";
+        sel.parentNode.insertBefore(wrap, sel);
+        wrap.appendChild(sel);
+
+        const trigger = document.createElement("button");
+        trigger.type = "button";
+        trigger.className = "ogc-select-trigger";
+        trigger.setAttribute("aria-haspopup", "listbox");
+        trigger.setAttribute("aria-expanded", "false");
+        if (sel.getAttribute("aria-label")) trigger.setAttribute("aria-label", sel.getAttribute("aria-label"));
+        trigger.innerHTML = `<span class="ogc-select-label"></span><svg class="ogc-select-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>`;
+
+        const menu = document.createElement("div");
+        menu.className = "ogc-select-menu";
+        menu.setAttribute("role", "listbox");
+
+        wrap.appendChild(trigger);
+        wrap.appendChild(menu);
+
+        const sync = () => {
+          const selectedOpt = sel.options[sel.selectedIndex] || sel.options[0];
+          trigger.querySelector(".ogc-select-label").textContent = selectedOpt ? selectedOpt.textContent : "";
+          menu.innerHTML = Array.from(sel.options)
+            .map((opt, i) => {
+              const isSel = i === sel.selectedIndex;
+              return `<button type="button" class="ogc-select-option${isSel ? " selected" : ""}" role="option" aria-selected="${isSel}" data-val="${esc(opt.value)}">
+                <span>${esc(opt.textContent)}</span>
+                <span class="ogc-select-check" aria-hidden="true">✓</span>
+              </button>`;
+            })
+            .join("");
+          menu.querySelectorAll(".ogc-select-option").forEach((optBtn) => {
+            optBtn.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              const nextVal = optBtn.dataset.val;
+              if (sel.value !== nextVal) {
+                sel.value = nextVal;
+                sel.dispatchEvent(new Event("input", { bubbles: true }));
+                sel.dispatchEvent(new Event("change", { bubbles: true }));
+              }
+              sync();
+              closeAllCustomSelects();
+              trigger.focus();
+            });
+          });
+        };
+
+        sel._ogcSync = sync;
+        sel.addEventListener("change", sync);
+        sync();
+
+        trigger.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const willOpen = !wrap.classList.contains("open");
+          closeAllCustomSelects(wrap);
+          if (willOpen) {
+            sync();
+            const rect = trigger.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom;
+            wrap.classList.toggle("drop-up", spaceBelow < 220 && rect.top > 220);
+            wrap.classList.add("open");
+            trigger.setAttribute("aria-expanded", "true");
+          } else {
+            wrap.classList.remove("open", "drop-up");
+            trigger.setAttribute("aria-expanded", "false");
+          }
+        });
+      });
+    }
+
     const boot = () => {
       initTheme();
       initGlobalAuth();
@@ -1786,6 +2199,7 @@
       if (page === "home") initHomePage();
       else if (page === "workouts") initWorkoutsPage();
       else if (page === "learn") initLearnPage();
+      enhanceCustomSelects(document);
     };
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
