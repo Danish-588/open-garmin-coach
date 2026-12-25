@@ -15,11 +15,13 @@ from . import __version__
 from .calendar_export import build_ics_calendar
 from .garmin_workout import make_payload
 from .planner import build_training_block
+from .preferences import load_preferences, save_preferences
 from .profile import (
     fetch_athlete_profile,
     fetch_personal_records,
     fetch_training_readiness,
 )
+from .webapp import run_app
 from .zones import compute_race_strategy, compute_training_zones, format_duration
 
 LIST_WORKOUTS_ENDPOINT = "/workout-service/workouts"
@@ -846,6 +848,36 @@ def generate_workout_data_prompt(description: str) -> dict:
     - For no target: "type": "no target", "value": null, "unit": null
     """}
 
+
+@mcp.tool
+def get_preferences() -> dict:
+    """
+    Read the athlete's saved training preferences from ~/.open-garmin-coach/preferences.json.
+
+    Includes long-run day/duration/terrain, easy-run caps, weekly fixed commitments,
+    travel date ranges, A/B/C race priorities, max sessions/week, and units.
+    Always call this before building or modifying a training plan so every workout
+    respects the athlete's real-life constraints.
+    """
+    return load_preferences()
+
+
+@mcp.tool
+def set_preferences(preferences: dict) -> dict:
+    """
+    Update and save the athlete's training preferences to ~/.open-garmin-coach/preferences.json.
+
+    Args:
+        preferences: Full or partial preferences dict (merged safely with defaults).
+
+    Returns:
+        The normalized, saved preferences dictionary.
+    """
+    current = load_preferences()
+    merged = {**current, **(preferences if isinstance(preferences, dict) else {})}
+    return save_preferences(merged)
+
+
 def _prompt_mfa() -> str:
     """Prompt interactively for a Garmin Connect MFA code."""
     return input("MFA code: ").strip()
@@ -1226,6 +1258,27 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Pacing profile (default: negative_split).",
     )
     pace_parser.add_argument("--json", action="store_true", dest="as_json", help="Output JSON.")
+
+    app_parser = subparsers.add_parser(
+        "app",
+        help="Launch the local open-garmin-coach web app with live Garmin sign-in, calendar, preferences, and AI coach.",
+    )
+    app_parser.add_argument(
+        "--port",
+        type=int,
+        default=8765,
+        help="Localhost port to bind to (default: 8765).",
+    )
+    app_parser.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="Do not automatically open the browser tab.",
+    )
+    app_parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Start in offline demo mode with realistic sample Garmin data (no sign-in required).",
+    )
     return parser
 
 
@@ -1233,6 +1286,16 @@ def main(argv: list[str] | None = None):
     """Main entry point for the console script."""
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "app":
+        exit_code = run_app(
+            port=args.port,
+            open_browser=not args.no_browser,
+            demo_mode=args.demo,
+        )
+        if exit_code != 0:
+            sys.exit(exit_code)
+        return
 
     if args.command == "login":
         interactive_login(garth_home=args.garth_home, export_token=args.export_token)

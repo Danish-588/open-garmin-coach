@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "open-garmin-coach"
-version = "0.10.0"
-description = "Open-source MCP server for creating, uploading, and scheduling structured Garmin Connect workouts with AI"
+version = "0.11.0"
+description = "Local Garmin Connect training app & MCP server with athlete preferences, calendar sync, and AI coaching"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -51,3 +51,7 @@ garmin-workouts-mcp = "garmin_workouts_mcp.main:main"
 
 [tool.setuptools]
 packages = {find = {exclude = ["src*", "docs*", "examples*"]}}
+include-package-data = true
+
+[tool.setuptools.package-data]
+garmin_workouts_mcp = ["webui/*"]

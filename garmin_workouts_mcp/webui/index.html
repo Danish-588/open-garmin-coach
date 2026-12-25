@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>open-garmin-coach</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230066cc'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- SIGN-IN VIEW -->
+  <main id="auth-view" class="auth-shell hidden">
+    <section class="auth-card">
+      <div class="brand-row">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">open-garmin-coach</span>
+      </div>
+      <h1>Sign in to Garmin Connect</h1>
+      <p class="muted">Runs locally on your computer. Your password never leaves your machine.</p>
+
+      <form id="login-form" class="stack-md">
+        <label class="field">
+          <span>Garmin Email</span>
+          <input id="login-email" type="email" autocomplete="username" required placeholder="you@example.com" />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="login-password" type="password" autocomplete="current-password" required placeholder="••••••••" />
+        </label>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-full">Sign in</button>
+      </form>
+
+      <form id="mfa-form" class="stack-md hidden">
+        <p class="muted">Enter the verification code Garmin sent to your email or phone.</p>
+        <label class="field">
+          <span>Verification Code</span>
+          <input id="mfa-code" type="text" inputmode="numeric" autocomplete="one-time-code" required placeholder="123456" />
+        </label>
+        <button id="mfa-submit" type="submit" class="btn btn-primary btn-full">Verify &amp; continue</button>
+        <button id="mfa-back" type="button" class="btn btn-ghost btn-full">Back</button>
+      </form>
+
+      <div id="auth-error" class="alert-error hidden" role="alert"></div>
+
+      <div class="auth-divider"><span>or</span></div>
+      <button id="try-demo-btn" type="button" class="btn btn-secondary btn-full">Try Demo Calendar</button>
+    </section>
+  </main>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-row">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-name">open-garmin-coach</span>
+        </div>
+        <span id="sync-pill" class="sync-pill">Saved to Garmin ✓</span>
+      </div>
+
+      <nav class="topbar-nav" aria-label="Primary">
+        <button class="nav-tab active" data-view="calendar">Calendar</button>
+        <button class="nav-tab" data-view="preferences">Preferences</button>
+      </nav>
+
+      <div class="topbar-right">
+        <button id="open-plan-btn" class="btn btn-secondary btn-sm">Build Plan</button>
+        <button id="toggle-coach-btn" class="btn btn-primary btn-sm">Ask Coach</button>
+        <button id="theme-toggle" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">◐</button>
+        <button id="logout-btn" class="btn btn-ghost btn-sm">Sign out</button>
+      </div>
+    </header>
+
+    <!-- ATHLETE TELEMETRY STRIP -->
+    <section id="metrics-strip" class="metrics-strip" aria-label="Garmin snapshot">
+      <div class="metric-pill">
+        <span class="metric-label">VO2max</span>
+        <strong id="m-vo2" class="mono">—</strong>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Readiness</span>
+        <strong id="m-readiness" class="mono">—</strong>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Resting HR</span>
+        <strong id="m-rhr" class="mono">—</strong>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Weekly Avg</span>
+        <strong id="m-vol" class="mono">—</strong>
+      </div>
+      <div class="metric-pill metric-race" id="m-race-pill">
+        <span class="metric-label">Next Race</span>
+        <strong id="m-race">Set in Preferences</strong>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <!-- CALENDAR VIEW -->
+      <section id="view-calendar" class="main-pane">
+        <div class="cal-header">
+          <div class="cal-title-group">
+            <h1 id="cal-month-label">December 2026</h1>
+            <div class="cal-nav-btns">
+              <button id="cal-prev" class="icon-btn" aria-label="Previous">‹</button>
+              <button id="cal-today" class="btn btn-ghost btn-sm">Today</button>
+              <button id="cal-next" class="icon-btn" aria-label="Next">›</button>
+            </div>
+          </div>
+          <div class="cal-controls">
+            <div class="segmented" role="group" aria-label="Calendar range">
+              <button id="mode-month" class="seg-btn active">Month</button>
+              <button id="mode-week" class="seg-btn">Week</button>
+            </div>
+            <button id="add-workout-btn" class="btn btn-secondary btn-sm">+ Add Run</button>
+          </div>
+        </div>
+
+        <div class="cal-legend">
+          <span class="legend-item"><i class="dot dot-easy"></i>Easy</span>
+          <span class="legend-item"><i class="dot dot-quality"></i>Quality</span>
+          <span class="legend-item"><i class="dot dot-long"></i>Long</span>
+          <span class="legend-item"><i class="dot dot-done"></i>Completed</span>
+          <span class="legend-hint">Drag any scheduled workout to reschedule</span>
+        </div>
+
+        <div class="cal-weekdays" aria-hidden="true">
+          <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+        </div>
+        <div id="calendar-grid" class="calendar-grid"></div>
+      </section>
+
+      <!-- PREFERENCES VIEW -->
+      <section id="view-preferences" class="main-pane hidden">
+        <div class="prefs-header">
+          <div>
+            <h1>Your Training Preferences</h1>
+            <p class="muted">Respected by the planner, your in-app coach, and MCP.</p>
+          </div>
+          <button id="save-prefs-btn" class="btn btn-primary">Save Preferences</button>
+        </div>
+
+        <div class="prefs-tabs" role="tablist">
+          <button class="pref-tab active" data-ptab="week">Your Week</button>
+          <button class="pref-tab" data-ptab="runs">Long &amp; Easy</button>
+          <button class="pref-tab" data-ptab="life">Commitments &amp; Travel</button>
+          <button class="pref-tab" data-ptab="races">Races</button>
+          <button class="pref-tab" data-ptab="coach">Coach &amp; AI</button>
+        </div>
+
+        <div class="prefs-body">
+          <!-- TAB 1: YOUR WEEK -->
+          <div class="pref-panel" data-panel="week">
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Max running days / week: <strong id="val-max-sessions" class="mono">5</strong></span>
+                <input id="pref-max-sessions" type="range" min="1" max="7" value="5" />
+              </label>
+              <label class="field">
+                <span>Max hard sessions / week: <strong id="val-max-quality" class="mono">2</strong></span>
+                <input id="pref-max-quality" type="range" min="0" max="4" value="2" />
+              </label>
+            </div>
+
+            <label class="toggle-row">
+              <input id="pref-no-b2b" type="checkbox" checked />
+              <span>Never schedule hard workouts on back-to-back days</span>
+            </label>
+
+            <div class="field">
+              <span>Preferred quality workout days</span>
+              <div id="pref-quality-days" class="day-pills"></div>
+            </div>
+
+            <div class="field">
+              <span>Max time available per day (minutes, 0 = rest day)</span>
+              <div id="pref-day-caps" class="day-caps-grid"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: LONG & EASY -->
+          <div class="pref-panel hidden" data-panel="runs">
+            <div class="pref-card">
+              <h3>Long Run</h3>
+              <div class="field">
+                <span>Preferred day(s)</span>
+                <div id="pref-long-days" class="day-pills"></div>
+              </div>
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>Max duration: <strong id="val-long-max" class="mono">120 min</strong></span>
+                  <input id="pref-long-max" type="range" min="45" max="240" step="5" value="120" />
+                </label>
+                <label class="field">
+                  <span>Typical terrain</span>
+                  <select id="pref-long-terrain">
+                    <option value="road">Road</option>
+                    <option value="trail">Trail</option>
+                    <option value="mixed">Mixed</option>
+                    <option value="track">Track</option>
+                    <option value="treadmill">Treadmill</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div class="pref-card">
+              <h3>Easy Runs</h3>
+              <div class="field">
+                <span>Preferred easy days</span>
+                <div id="pref-easy-days" class="day-pills"></div>
+              </div>
+              <div class="form-grid-3">
+                <label class="field">
+                  <span>Typical duration (min)</span>
+                  <input id="pref-easy-mins" type="number" min="15" max="150" value="45" />
+                </label>
+                <label class="field">
+                  <span>Easy pace cap (min/km, optional)</span>
+                  <input id="pref-easy-pace" type="number" step="0.05" min="3.0" max="12.0" placeholder="e.g. 5.5" />
+                </label>
+                <label class="field">
+                  <span>Easy HR cap (bpm, optional)</span>
+                  <input id="pref-easy-hr" type="number" min="90" max="200" placeholder="e.g. 148" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: COMMITMENTS & TRAVEL -->
+          <div class="pref-panel hidden" data-panel="life">
+            <div class="pref-card">
+              <h3>Recurring Commitments</h3>
+              <p class="muted">Gym, team sports, or busy days you cannot move.</p>
+              <div id="commitments-list" class="item-list"></div>
+              <div class="inline-add">
+                <input id="new-comm-label" type="text" placeholder="e.g. Strength / Gym" />
+                <select id="new-comm-type">
+                  <option value="blocked">Blocked (no running)</option>
+                  <option value="cross">Cross-training</option>
+                  <option value="time_limit">Short window (30m max)</option>
+                </select>
+                <div id="new-comm-days" class="day-pills compact"></div>
+                <button id="add-comm-btn" type="button" class="btn btn-secondary btn-sm">Add</button>
+              </div>
+            </div>
+
+            <div class="pref-card">
+              <h3>Travel &amp; Blocked Dates</h3>
+              <div id="travel-list" class="item-list"></div>
+              <div class="inline-add">
+                <input id="new-travel-label" type="text" placeholder="e.g. Work trip" />
+                <input id="new-travel-start" type="date" />
+                <input id="new-travel-end" type="date" />
+                <select id="new-travel-mode">
+                  <option value="blocked">Rest / No runs</option>
+                  <option value="easy_only">Easy runs only</option>
+                </select>
+                <button id="add-travel-btn" type="button" class="btn btn-secondary btn-sm">Add</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: RACES -->
+          <div class="pref-panel hidden" data-panel="races">
+            <div class="pref-card">
+              <h3>Upcoming Races</h3>
+              <p class="muted">A-races get a full taper; B-races get a mini-taper and recovery days.</p>
+              <div id="races-list" class="item-list"></div>
+              <div class="inline-add">
+                <input id="new-race-name" type="text" placeholder="Race name" />
+                <input id="new-race-date" type="date" />
+                <select id="new-race-dist">
+                  <option value="5k">5K</option>
+                  <option value="10k">10K</option>
+                  <option value="half" selected>Half Marathon</option>
+                  <option value="marathon">Marathon</option>
+                  <option value="50k">50K Ultra</option>
+                </select>
+                <input id="new-race-goal" type="text" placeholder="Goal (e.g. 1:40:00)" />
+                <select id="new-race-prio">
+                  <option value="A">A Race</option>
+                  <option value="B">B Race</option>
+                  <option value="C">C Race</option>
+                </select>
+                <button id="add-race-btn" type="button" class="btn btn-secondary btn-sm">Add</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 5: COACH & AI -->
+          <div class="pref-panel hidden" data-panel="coach">
+            <div class="pref-card">
+              <h3>Defaults</h3>
+              <div class="form-grid-3">
+                <label class="field">
+                  <span>Units</span>
+                  <select id="pref-units">
+                    <option value="km">Kilometers (km)</option>
+                    <option value="mi">Miles (mi)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Target style</span>
+                  <select id="pref-target-mode">
+                    <option value="pace">Pace</option>
+                    <option value="hr">Heart Rate</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Coaching style</span>
+                  <select id="pref-philosophy">
+                    <option value="daniels">Jack Daniels (VDOT)</option>
+                    <option value="pfitzinger">Pfitzinger</option>
+                    <option value="higdon">Hal Higdon</option>
+                    <option value="polarized">80/20 Polarized</option>
+                    <option value="hansons">Hansons</option>
+                    <option value="norwegian">Norwegian Singles</option>
+                    <option value="trail">Trail &amp; Ultra</option>
+                  </select>
+                </label>
+              </div>
+              <div class="form-grid-3">
+                <label class="field">
+                  <span>Warm-up (min)</span>
+                  <input id="pref-warmup" type="number" min="0" max="30" value="10" />
+                </label>
+                <label class="field">
+                  <span>Cool-down (min)</span>
+                  <input id="pref-cooldown" type="number" min="0" max="30" value="10" />
+                </label>
+                <label class="field">
+                  <span>Existing Garmin workouts</span>
+                  <select id="pref-existing-policy">
+                    <option value="keep">Keep existing workouts</option>
+                    <option value="replace">Allow scheduling over them</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field">
+                <span>Coach notes (injuries, surface preference, anything else)</span>
+                <textarea id="pref-notes" rows="2" placeholder="e.g. Mild Achilles tightness on hills, prefer flat tempo loops"></textarea>
+              </label>
+            </div>
+
+            <div class="pref-card">
+              <h3>In-App AI Coach Key (Optional)</h3>
+              <p class="muted">Paste a free Gemini, Claude, or OpenAI key for conversational coaching. Stored locally (0600) — never shared. Works offline without a key.</p>
+              <div id="ai-status-line" class="ai-status">Not configured (using local no-AI mode)</div>
+              <div class="form-grid-3">
+                <label class="field">
+                  <span>Provider</span>
+                  <select id="ai-provider">
+                    <option value="gemini">Google Gemini (Free tier)</option>
+                    <option value="anthropic">Anthropic Claude</option>
+                    <option value="openai">OpenAI</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>API Key</span>
+                  <input id="ai-key" type="password" placeholder="Paste key…" />
+                </label>
+                <div class="field field-end">
+                  <button id="save-ai-btn" type="button" class="btn btn-secondary">Save Key</button>
+                  <button id="clear-ai-btn" type="button" class="btn btn-ghost">Clear</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COACH CHAT DRAWER -->
+      <aside id="coach-pane" class="coach-pane hidden" aria-label="Ask your coach">
+        <div class="coach-head">
+          <div>
+            <h2>Ask Your Coach</h2>
+            <span id="coach-mode-badge" class="coach-badge">Local mode</span>
+          </div>
+          <button id="close-coach-btn" class="icon-btn" aria-label="Close coach">✕</button>
+        </div>
+
+        <div id="coach-messages" class="coach-messages"></div>
+
+        <div class="coach-chips">
+          <button class="chip" data-prompt="Build a 6-week plan around my schedule">6-week plan</button>
+          <button class="chip" data-prompt="Add an easy recovery run tomorrow">Easy run tomorrow</button>
+          <button class="chip" data-prompt="Build a plan until my next race">Plan until race</button>
+        </div>
+
+        <form id="coach-form" class="coach-input-row">
+          <input id="coach-input" type="text" placeholder="Ask to adjust your week, add runs, or build a block…" autocomplete="off" />
+          <button id="coach-send" type="submit" class="btn btn-primary btn-sm">Send</button>
+        </form>
+      </aside>
+    </div>
+  </div>
+
+  <!-- WORKOUT DETAIL / EDIT DRAWER -->
+  <div id="drawer-backdrop" class="backdrop hidden"></div>
+  <aside id="workout-drawer" class="drawer hidden" aria-label="Workout details">
+    <div class="drawer-head">
+      <h2 id="drawer-title">Workout</h2>
+      <button id="drawer-close" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <!-- BUILD PLAN MODAL -->
+  <div id="plan-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title">
+    <div class="modal-card">
+      <div class="drawer-head">
+        <h2 id="plan-modal-title">Build Training Block</h2>
+        <button id="plan-close" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <label class="field">
+            <span>Length: <strong id="plan-weeks-val" class="mono">6 weeks</strong></span>
+            <input id="plan-weeks" type="range" min="1" max="26" value="6" />
+          </label>
+          <label class="field">
+            <span>Start date</span>
+            <input id="plan-start" type="date" />
+          </label>
+        </div>
+        <label class="toggle-row">
+          <input id="plan-until-race" type="checkbox" />
+          <span>Automatically span until my next A-race</span>
+        </label>
+        <div class="modal-actions">
+          <button id="plan-preview-btn" class="btn btn-secondary">Preview Plan</button>
+          <button id="plan-apply-btn" class="btn btn-primary hidden">Sync to Garmin</button>
+        </div>
+        <div id="plan-preview-out" class="plan-preview"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

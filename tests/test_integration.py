@@ -36,7 +36,9 @@ class TestMCPIntegration:
             "export_block_to_ics",
             "check_calendar_conflicts",
             "bulk_upload_and_schedule_workouts",
-            "generate_workout_data_prompt"
+            "generate_workout_data_prompt",
+            "get_preferences",
+            "set_preferences",
         }
 
         # FastMCP 4.x returns tools as a list of FunctionTool objects
