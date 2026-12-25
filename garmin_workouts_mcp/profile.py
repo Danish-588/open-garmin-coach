@@ -22,6 +22,7 @@ HRV_ENDPOINT = "/hrv-service/hrv/{iso_date}"
 DAILY_SUMMARY_ENDPOINT = "/usersummary-service/usersummary/daily/{display_name}"
 PERSONAL_RECORDS_ENDPOINT = "/personalrecord-service/personalrecord/prs/{display_name}"
 LIST_ACTIVITIES_ENDPOINT = "/activitylist-service/activities/search/activities"
+CALENDAR_MONTH_ENDPOINT = "/calendar-service/year/{year}/month/{month}"
 
 
 def _safe_connectapi(
@@ -290,6 +291,38 @@ def fetch_athlete_profile(days: int = 28) -> dict:
     history = summarize_activity_history(raw_activities, days=days)
     vo2max = _extract_vo2max(maxmet)
 
+    # Pull current & next month scheduled workouts so the web calendar can display and edit them
+    today_dt = date.today()
+    next_month_dt = (today_dt.replace(day=28) + timedelta(days=4)).replace(day=1)
+    upcoming_calendar: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for month_dt in (today_dt, next_month_dt):
+        cal_payload = _safe_connectapi(
+            CALENDAR_MONTH_ENDPOINT.format(year=month_dt.year, month=month_dt.month - 1),
+            label=f"calendar_{month_dt.year}_{month_dt.month:02d}",
+            warnings=warnings,
+        )
+        cal_items = cal_payload.get("calendarItems", []) if isinstance(cal_payload, dict) else []
+        for entry in cal_items:
+            if not isinstance(entry, dict):
+                continue
+            item_date = entry.get("date")
+            item_type = str(entry.get("itemType", "")).lower()
+            if not item_date or (item_type != "workout" and not entry.get("workoutId")):
+                continue
+            key = f"{item_date}:{entry.get('id') or entry.get('workoutId') or entry.get('title')}"
+            if key in seen_ids:
+                continue
+            seen_ids.add(key)
+            upcoming_calendar.append({
+                "date": item_date,
+                "scheduleId": entry.get("id"),
+                "workoutId": entry.get("workoutId"),
+                "title": entry.get("title") or entry.get("workoutName") or "Scheduled Workout",
+                "sport": str(entry.get("sportTypeKey") or "running").lower(),
+                "durationSecs": entry.get("duration") or entry.get("estimatedDurationInSecs") or 2700,
+            })
+
     user_data = settings.get("userData", {}) if isinstance(settings, dict) else {}
     resting_hr = (
         daily_summary.get("restingHeartRate")
@@ -319,5 +352,6 @@ def fetch_athlete_profile(days: int = 28) -> dict:
         },
         "personal_records": prs if isinstance(prs, list) else [],
         "history": history,
+        "upcoming_calendar": sorted(upcoming_calendar, key=lambda x: x["date"]),
         "warnings": warnings,
     }
