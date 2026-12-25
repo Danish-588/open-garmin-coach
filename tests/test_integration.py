@@ -206,14 +206,58 @@ class TestInteractiveLoginCLI:
         mock_save.assert_not_called()
         mock_exit.assert_called_once_with(1)
 
+    @patch("garmin_workouts_mcp.main.garth.client.dumps", return_value="base64-serialized-token")
+    @patch("garmin_workouts_mcp.main.garth.save")
+    @patch("garmin_workouts_mcp.main.garth.login")
+    @patch("garmin_workouts_mcp.main.getpass.getpass", return_value="secret-pass")
+    @patch("builtins.input", return_value="runner@example.com")
+    @patch.dict("os.environ", {}, clear=True)
+    def test_interactive_login_export_token_prints_dumps(
+        self, mock_input, mock_getpass, mock_garth_login, mock_save, mock_dumps, capsys
+    ):
+        """Test --export-token prints garth.client.dumps() with a security reminder."""
+        interactive_login(export_token=True)
+
+        mock_save.assert_called_once_with("~/.garth")
+        mock_dumps.assert_called_once_with()
+        captured = capsys.readouterr()
+        assert "base64-serialized-token" in captured.out
+        assert "never commit" in captured.out.lower()
+
+    @patch("garmin_workouts_mcp.main.garth.client.dumps")
+    @patch("garmin_workouts_mcp.main.garth.save")
+    @patch("garmin_workouts_mcp.main.garth.login", side_effect=Exception("Bad creds"))
+    @patch("garmin_workouts_mcp.main.getpass.getpass", return_value="wrong-pass")
+    @patch("builtins.input", return_value="runner@example.com")
+    @patch("garmin_workouts_mcp.main.sys.exit")
+    @patch("garmin_workouts_mcp.main.logger")
+    def test_interactive_login_export_token_failure_does_not_dump(
+        self,
+        mock_logger,
+        mock_exit,
+        mock_input,
+        mock_getpass,
+        mock_garth_login,
+        mock_save,
+        mock_dumps,
+    ):
+        """Test failed interactive login with --export-token does not save or dump."""
+        interactive_login(export_token=True)
+
+        mock_save.assert_not_called()
+        mock_dumps.assert_not_called()
+        mock_exit.assert_called_once_with(1)
+
     @patch("garmin_workouts_mcp.main.mcp.run")
     @patch("garmin_workouts_mcp.main.login")
     @patch("garmin_workouts_mcp.main.interactive_login")
     def test_main_routes_login_subcommand(self, mock_interactive, mock_login, mock_run):
-        """Test `garmin-workouts-mcp login --garth-home` runs interactive_login and not mcp.run."""
-        main(["login", "--garth-home", "/custom/path"])
+        """Test `garmin-workouts-mcp login --garth-home --export-token` routes flags properly."""
+        main(["login", "--garth-home", "/custom/path", "--export-token"])
 
-        mock_interactive.assert_called_once_with(garth_home="/custom/path")
+        mock_interactive.assert_called_once_with(
+            garth_home="/custom/path", export_token=True
+        )
         mock_login.assert_not_called()
         mock_run.assert_not_called()
 
@@ -227,4 +271,40 @@ class TestInteractiveLoginCLI:
         mock_interactive.assert_not_called()
         mock_login.assert_called_once_with()
         mock_run.assert_called_once_with()
+
+    @patch("garmin_workouts_mcp.main.garth.client.loads")
+    @patch("garmin_workouts_mcp.main.garth.resume")
+    @patch("garmin_workouts_mcp.main.garth.login")
+    @patch("garmin_workouts_mcp.main.garth.save")
+    @patch.dict("os.environ", {"GARTH_TOKEN": "serialized-token-value"}, clear=True)
+    def test_login_with_garth_token_skips_resume_and_credentials(
+        self, mock_save, mock_garth_login, mock_resume, mock_loads
+    ):
+        """Test login() loads GARTH_TOKEN directly without touching ~/.garth or env credentials."""
+        login()
+
+        mock_loads.assert_called_once_with("serialized-token-value")
+        mock_resume.assert_not_called()
+        mock_garth_login.assert_not_called()
+        mock_save.assert_not_called()
+
+    @patch("garmin_workouts_mcp.main.garth.client.loads", side_effect=ValueError("Invalid base64"))
+    @patch("garmin_workouts_mcp.main.garth.resume")
+    @patch("garmin_workouts_mcp.main.garth.login")
+    @patch("garmin_workouts_mcp.main.garth.save")
+    @patch("garmin_workouts_mcp.main.sys.exit")
+    @patch("garmin_workouts_mcp.main.logger")
+    @patch.dict("os.environ", {"GARTH_TOKEN": "corrupt-token"}, clear=True)
+    def test_login_with_invalid_garth_token_exits_without_fallback(
+        self, mock_logger, mock_exit, mock_save, mock_garth_login, mock_resume, mock_loads
+    ):
+        """Test malformed GARTH_TOKEN logs an error and exits without falling through."""
+        login()
+
+        mock_loads.assert_called_once_with("corrupt-token")
+        mock_logger.error.assert_called_once()
+        mock_exit.assert_called_once_with(1)
+        mock_resume.assert_not_called()
+        mock_garth_login.assert_not_called()
+        mock_save.assert_not_called()
 

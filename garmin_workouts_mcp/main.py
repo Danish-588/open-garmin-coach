@@ -532,7 +532,10 @@ def _prompt_mfa() -> str:
     return input("MFA code: ").strip()
 
 
-def interactive_login(garth_home: str | None = None) -> None:
+def interactive_login(
+    garth_home: str | None = None,
+    export_token: bool = False,
+) -> None:
     """Interactively log in to Garmin Connect and save session tokens."""
     target_home = garth_home or os.environ.get("GARTH_HOME", "~/.garth")
 
@@ -560,10 +563,25 @@ def interactive_login(garth_home: str | None = None) -> None:
     else:
         garth.save(target_home)
         print(f"Login successful. Tokens saved to {target_home}")
+        if export_token:
+            print(
+                "\nGARTH_TOKEN (store this in a secret manager or environment variable, "
+                "never commit it to git):"
+            )
+            print(garth.client.dumps())
 
 
 def login():
     """Login to Garmin Connect."""
+    garth_token = os.environ.get("GARTH_TOKEN")
+    if garth_token:
+        try:
+            garth.client.loads(garth_token)
+        except Exception as e:  # noqa: BLE001
+            logger.error("Failed to load GARTH_TOKEN: %s", e)
+            sys.exit(1)
+        return
+
     garth_home = os.environ.get("GARTH_HOME", "~/.garth")
     try:
         garth.resume(garth_home)
@@ -574,8 +592,8 @@ def login():
         if not email or not password:
             raise ValueError(
                 "Garmin email and password must be provided via environment variables "
-                "(GARMIN_EMAIL, GARMIN_PASSWORD). Or run 'garmin-workouts-mcp login' "
-                "to authenticate interactively."
+                "(GARMIN_EMAIL, GARMIN_PASSWORD). Or set GARTH_TOKEN, or run "
+                "'garmin-workouts-mcp login' to authenticate interactively."
             )
 
         try:
@@ -605,6 +623,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Directory to store Garmin session tokens (defaults to GARTH_HOME or ~/.garth).",
     )
+    login_parser.add_argument(
+        "--export-token",
+        action="store_true",
+        help="Print a serialized GARTH_TOKEN string after login for cloud/headless use.",
+    )
     return parser
 
 
@@ -614,7 +637,7 @@ def main(argv: list[str] | None = None):
     args = parser.parse_args(argv)
 
     if args.command == "login":
-        interactive_login(garth_home=args.garth_home)
+        interactive_login(garth_home=args.garth_home, export_token=args.export_token)
         return
 
     login()

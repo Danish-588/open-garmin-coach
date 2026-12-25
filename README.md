@@ -70,6 +70,16 @@ garmin-workouts-mcp login --garth-home ~/.garth
 
 The MCP server will automatically resume from the saved tokens in `GARTH_HOME` (or `~/.garth`).
 
+### 3. Cloud / Headless Authentication with `GARTH_TOKEN`
+
+For cloud or headless environments where `~/.garth` is not persisted across sessions, export a serialized session token once from your terminal:
+
+```bash
+garmin-workouts-mcp login --export-token
+```
+
+Store the printed token string in a secret manager or environment variable named `GARTH_TOKEN` (**never commit it to git**). When `GARTH_TOKEN` is set, the server restores the session directly in memory via `garth.client.loads` without writing to `~/.garth` or requiring `GARMIN_EMAIL`/`GARMIN_PASSWORD`.
+
 ## Usage
 
 This server provides the following MCP tools that can be used through any MCP-compatible client:
@@ -218,9 +228,10 @@ The `list_activities` tool supports filtering by the following activity types:
 
 ## Environment Variables
 
+- `GARTH_TOKEN`: Serialized Garmin session token exported via `garmin-workouts-mcp login --export-token` (optional; takes precedence over `GARTH_HOME` and email/password)
+- `GARTH_HOME`: Custom location for Garmin credentials (optional, defaults to `~/.garth`)
 - `GARMIN_EMAIL`: Your Garmin Connect email address (optional)
 - `GARMIN_PASSWORD`: Your Garmin Connect password (optional)
-- `GARTH_HOME`: Custom location for Garmin credentials (optional, defaults to `~/.garth`)
 
 
 ## Credits
