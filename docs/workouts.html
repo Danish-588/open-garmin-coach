@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Workouts &amp; Calendar · Open Garmin Coach</title>
+  <title>Workout Studio · Open Garmin Coach</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230f5cc0'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -25,7 +25,7 @@
       </nav>
       <div class="nav-actions">
         <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">◐</button>
-        <a href="index.html#get-started" class="btn btn-primary btn-sm">Launch App</a>
+        <button id="open-sync-modal" class="btn btn-primary btn-sm">Sync to Watch</button>
       </div>
     </div>
   </header>
@@ -33,8 +33,8 @@
   <main class="container">
     <section class="page-head">
       <div>
-        <h1>Workouts &amp; Training Calendar</h1>
-        <p class="muted">Drag templates onto any day, build structured repeat workouts step by step, and export to Garmin or <code class="mono">.ics</code>.</p>
+        <h1>Workout Studio &amp; Calendar</h1>
+        <p class="muted">Drag sessions onto any day, sculpt structured workouts with one click zone presets, and export directly to your watch.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <div class="segmented" role="group" aria-label="Units">
@@ -42,7 +42,7 @@
           <button id="w-unit-mi" class="seg-btn">mi</button>
         </div>
         <button id="w-export-ics" class="btn btn-secondary btn-sm">Export .ics</button>
-        <button id="w-copy-bulk" class="btn btn-primary btn-sm">Copy Bulk JSON</button>
+        <button id="w-copy-bulk" class="btn btn-secondary btn-sm">Copy Bulk JSON</button>
       </div>
     </section>
 
@@ -80,7 +80,7 @@
       </label>
       <div class="field">
         <span>Block Length: <strong id="w-weeks-val" class="mono">4 wks</strong></span>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;gap:10px;align-items:center;">
           <input id="w-weeks" type="range" min="1" max="16" value="4" />
           <button id="w-generate-btn" class="btn btn-primary btn-sm">Generate</button>
         </div>
@@ -118,13 +118,19 @@
         <div id="w-cal-grid" class="cal-grid"></div>
       </div>
 
+      <!-- SMOOTH VISUAL STEP BUILDER -->
       <aside class="panel-card" aria-label="Structured workout builder">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div>
-            <h2 id="b-heading">Workout Builder</h2>
-            <span id="b-duration-badge" class="mono muted" style="font-size:12px;">Select or add a workout</span>
+        <div class="builder-top-row">
+          <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+            <div class="mini-watch-wrap" title="Live Forerunner 965 preview">
+              <canvas id="b-watch-mini" width="136" height="136" style="width:64px;height:64px;"></canvas>
+            </div>
+            <div style="min-width:0;">
+              <h2 id="b-heading">Workout Builder</h2>
+              <span id="b-duration-badge" class="mono muted" style="font-size:12px;">Select or add a workout</span>
+            </div>
           </div>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;gap:6px;flex-shrink:0;">
             <button id="b-new-btn" class="btn btn-secondary btn-xs">+ New</button>
             <button id="b-delete-btn" class="btn btn-danger btn-xs hidden">Remove</button>
           </div>
@@ -160,11 +166,16 @@
           </label>
         </div>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:12px;font-weight:700;color:var(--muted);letter-spacing:0.04em;">STRUCTURED STEPS</span>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button id="b-add-step" class="btn btn-secondary btn-xs">+ Step</button>
-            <button id="b-add-repeat" class="btn btn-secondary btn-xs">+ Repeat Block</button>
+        <!-- ONE CLICK STEP PALETTE -->
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          <span style="font-size:11px;font-weight:700;color:var(--muted);letter-spacing:0.05em;">ADD STEP</span>
+          <div class="step-palette">
+            <button type="button" class="palette-btn" data-add-preset="warmup"><i class="dot" style="background:#3b82f6"></i>Warmup</button>
+            <button type="button" class="palette-btn" data-add-preset="easy"><i class="dot dot-easy"></i>Easy</button>
+            <button type="button" class="palette-btn" data-add-preset="threshold"><i class="dot dot-quality"></i>Threshold</button>
+            <button type="button" class="palette-btn" data-add-preset="interval"><i class="dot" style="background:#ef4444"></i>Interval</button>
+            <button type="button" class="palette-btn" data-add-preset="repeat"><i class="dot dot-quality"></i>Repeat Block</button>
+            <button type="button" class="palette-btn" data-add-preset="cooldown"><i class="dot dot-done"></i>Cooldown</button>
           </div>
         </div>
 
@@ -173,7 +184,7 @@
         <div class="builder-actions">
           <button id="b-save-btn" class="btn btn-primary btn-sm" style="flex:1;">Save to Calendar</button>
           <button id="b-copy-json" class="btn btn-secondary btn-sm">Copy JSON</button>
-          <button id="b-copy-prompt" class="btn btn-secondary btn-sm">Copy MCP Prompt</button>
+          <button id="b-copy-prompt" class="btn btn-secondary btn-sm">Copy AI Prompt</button>
         </div>
 
         <details>
@@ -184,18 +195,38 @@
     </section>
   </main>
 
+  <!-- SYNC TO WATCH MODAL -->
+  <div id="sync-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="sync-modal-title">Sync to Your Garmin Watch</h2>
+        <button id="close-sync-modal" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <p class="muted">
+        Garmin Connect does not allow direct browser sign in, so live two way watch sync runs privately on your computer with one zero install command.
+      </p>
+      <div class="code-box">
+        <pre id="sync-cmd" class="mono">uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach app</pre>
+        <button id="copy-sync-cmd" class="btn btn-secondary btn-sm">Copy</button>
+      </div>
+      <p class="muted" style="font-size:13px;">
+        Or export your plan right here as an <code class="mono">.ics</code> calendar or Garmin JSON file using the buttons in the Workout Studio.
+      </p>
+    </div>
+  </div>
+
   <footer class="footer">
     <div class="footer-inner">
-      <span>Sync live with your Garmin account via <code class="mono">open-garmin-coach app</code></span>
+      <span>Open Garmin Coach · Community fork of <a href="https://github.com/st3v/garmin-workouts-mcp" target="_blank" rel="noopener">st3v/garmin-workouts-mcp</a> (MIT)</span>
       <div class="footer-links">
         <a href="index.html">Home</a>
         <a href="learn.html">Learn &amp; Philosophies</a>
-        <a href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Danish-588/open-garmin-coach#security--privacy" target="_blank" rel="noopener">Security &amp; Privacy</a>
       </div>
     </div>
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

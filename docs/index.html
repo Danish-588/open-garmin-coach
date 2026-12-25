@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body data-page="home">
   <header class="nav">
@@ -26,7 +26,7 @@
       </nav>
       <div class="nav-actions">
         <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">◐</button>
-        <a href="#get-started" class="btn btn-primary btn-sm">Launch App</a>
+        <a href="workouts.html" class="btn btn-primary btn-sm">Open Studio</a>
       </div>
     </div>
   </header>
@@ -36,7 +36,7 @@
     <span class="eyebrow">Open Source Garmin Coaching</span>
     <h1>Training built around <em>your life.</em><br />Straight to your watch.</h1>
     <p class="lead">
-      Sign in locally to Garmin Connect, set your real schedule and preferences, build structured workouts step by step, and coach with AI or without it.
+      Plan your real week, sculpt structured workouts step by step, explore proven running philosophies, and sync straight to your Forerunner.
     </p>
     <div class="hero-ctas">
       <a href="workouts.html" class="btn btn-primary">Open Workout Studio</a>
@@ -110,9 +110,9 @@
     <div class="container">
       <div class="pathway-grid">
         <a class="pathway-card" href="workouts.html">
-          <span class="pathway-tag">Workouts &amp; Calendar</span>
+          <span class="pathway-tag">Workout Studio</span>
           <h3>Plan &amp; Build Visually</h3>
-          <p>Full Month and Week drag and drop calendar, structured repeat step workout builder, template shelf, and instant <code class="mono">.ics</code> or Garmin JSON export.</p>
+          <p>Full Month and Week drag and drop calendar, structured repeat step builder with one click zone presets, and instant <code class="mono">.ics</code> or Garmin JSON export.</p>
           <span class="pathway-link">Open Workout Studio →</span>
         </a>
 
@@ -124,10 +124,10 @@
         </a>
 
         <a class="pathway-card" href="#get-started">
-          <span class="pathway-tag">Local Garmin App</span>
-          <h3>Live Two Way Sync</h3>
-          <p>Launch privately on your machine with one <code class="mono">pipx</code> or <code class="mono">uvx</code> command. Sign in with MFA, edit your real Garmin calendar, and chat with your coach.</p>
-          <span class="pathway-link">Launch in 30 Seconds →</span>
+          <span class="pathway-tag">Direct Watch Sync</span>
+          <h3>Live Two Way Garmin Sync</h3>
+          <p>Connect directly to Garmin Connect privately from your machine with a single <code class="mono">uvx</code> or <code class="mono">pipx</code> command, including MFA and AI coaching.</p>
+          <span class="pathway-link">See Sync Command →</span>
         </a>
       </div>
     </div>
@@ -137,12 +137,12 @@
   <section class="editorial-band">
     <div class="container">
       <div class="editorial-grid">
-        <img src="assets/runner-dawn.jpg" alt="Runner training at dawn on an open road" class="editorial-photo" loading="lazy" />
+        <img src="assets/morning-track.jpg" alt="Runner training on a sunlit terracotta track at golden hour" class="editorial-photo" loading="lazy" />
         <div style="display:flex;flex-direction:column;gap:14px;">
           <span class="eyebrow" style="margin:0;align-self:flex-start;">Built For Real Runners</span>
           <h2 class="serif" style="font-size:44px;line-height:1.05;">No rigid templates.<br />No subscription lock in.</h2>
           <p class="muted">
-            Most training platforms force you into fixed 12 week plans or lock your own watch data behind paywalls. Open Garmin Coach is free, open source, runs privately on your computer, and adapts to any timeline from 1 week to 26.
+            Most training platforms force you into fixed 12 week plans or lock your own watch data behind paywalls. Open Garmin Coach is free, open source, and adapts to any timeline from 1 week to 26.
           </p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
             <a href="learn.html#philosophies" class="btn btn-secondary btn-sm">Compare 7 Philosophies</a>
@@ -158,10 +158,10 @@
     <div class="container">
       <div class="start-card">
         <div>
-          <span class="eyebrow" style="margin-bottom:12px;">Zero Setup</span>
-          <h2 class="serif" style="font-size:38px;margin-bottom:10px;">Run instantly with pipx or uvx</h2>
+          <span class="eyebrow" style="margin-bottom:12px;">Optional Live Watch Sync</span>
+          <h2 class="serif" style="font-size:38px;margin-bottom:10px;">Sync directly with uvx or pipx</h2>
           <p class="muted">
-            No virtual environments to manage. Runs locally on <code class="mono">127.0.0.1</code> so your Garmin credentials and optional AI key never leave your device.
+            Use the entire Workout Studio and calculators right here in your browser. Whenever you want live two way Garmin Connect sync, launch locally on <code class="mono">127.0.0.1</code> with one command.
           </p>
           <div class="pill-row">
             <span class="info-pill">Direct Garmin MFA</span>
@@ -180,7 +180,7 @@ open-garmin-coach app</pre>
             <button id="copy-install-btn" class="btn btn-secondary btn-sm">Copy</button>
           </div>
           <p class="muted" style="font-size:13px;margin-top:10px;">
-            Explore offline with sample data first: <code class="mono">open-garmin-coach app --demo</code>. Desktop installers are on the roadmap.
+            Explore locally with sample data: <code class="mono">open-garmin-coach app --demo</code>.
           </p>
         </div>
       </div>
@@ -199,6 +199,6 @@ open-garmin-coach app</pre>
     </div>
   </footer>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

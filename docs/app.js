@@ -866,23 +866,113 @@
         renderBuilder();
       };
 
-      const renderTimeline = (workout) => {
-        const segs = [];
-        for (const s of workout.steps || []) {
-          if (s.stepType === "repeat" && Array.isArray(s.steps)) {
-            const n = Math.min(12, Math.max(1, Number(s.numberOfIterations) || 1));
-            for (let i = 0; i < n; i++) {
-              for (const sub of s.steps) {
-                segs.push({ type: sub.stepType || "interval", weight: Math.max(15, Number(sub.stepDuration) || 60) });
-              }
-            }
-          } else {
-            segs.push({ type: s.stepType || "easy", weight: Math.max(30, Number(s.stepDuration) || 300) });
+      const getLiveZones = () => calculateZones({ distanceKey: st.dist, inputValue: st.time, unit: st.unit });
+
+      const matchZonePreset = (step, zones) => {
+        if (!step.target || step.target.type === "no target") return "open";
+        if (step.target.type !== "pace" || !Array.isArray(step.target.value)) return "custom";
+        const mid = (step.target.value[0] + step.target.value[1]) / 2;
+        const pairs = [
+          ["easy", zones.easy.range],
+          ["marathon", zones.marathon.range],
+          ["threshold", zones.threshold.range],
+          ["interval", zones.interval.range],
+        ];
+        let best = "easy";
+        let bestDiff = Infinity;
+        for (const [k, rng] of pairs) {
+          const d = Math.abs(mid - (rng[0] + rng[1]) / 2);
+          if (d < bestDiff) {
+            bestDiff = d;
+            best = k;
           }
         }
-        $("b-timeline").innerHTML = segs
-          .map((g) => `<div class="timeline-seg ${esc(g.type)}" style="flex:${g.weight} 1 0;" title="${esc(g.type)}"></div>`)
+        return bestDiff <= 0.25 ? best : "custom";
+      };
+
+      const renderMiniWatch = (workout, zones) => {
+        const c = $("b-watch-mini");
+        if (!c) return;
+        const ctx = c.getContext("2d");
+        const w = c.width;
+        const h = c.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const r = w * 0.44;
+        ctx.clearRect(0, 0, w, h);
+
+        const kind = classifyWorkout(workout);
+        const accent = kind === "quality" ? "#f59e0b" : kind === "long" ? "#3b82f6" : "#38bdf8";
+        ctx.lineWidth = 7;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "rgba(255,255,255,0.12)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 6, Math.PI * 0.78, Math.PI * 2.22);
+        ctx.stroke();
+        ctx.strokeStyle = accent;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 6, Math.PI * 0.78, Math.PI * 1.88);
+        ctx.stroke();
+
+        ctx.fillStyle = accent;
+        ctx.font = "700 11px 'Plus Jakarta Sans', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(kind.toUpperCase(), cx, cy - 16);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "600 24px 'JetBrains Mono', monospace";
+        ctx.fillText(`${estimateWorkoutMinutes(workout)}m`, cx, cy + 12);
+
+        const pace = kind === "quality" ? zones.threshold.label.split("–")[0] : zones.easy.label.split("–")[0];
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "500 10px 'JetBrains Mono', monospace";
+        ctx.fillText(pace, cx, cy + 30);
+      };
+
+      const renderTimeline = (workout, zones) => {
+        const segs = [];
+        const pushSeg = (s, topIdx) => {
+          const zKey = matchZonePreset(s, zones);
+          const visCls = s.stepType === "warmup" || s.stepType === "cooldown" || s.stepType === "recovery" || s.stepType === "rest"
+            ? s.stepType
+            : zKey === "easy"
+              ? "easy"
+              : zKey === "marathon"
+                ? "marathon"
+                : "interval";
+          const secs = s.endConditionType === "distance" ? (Number(s.stepDistance) || 1) * 300 : Number(s.stepDuration) || 300;
+          const durLabel = s.endConditionType === "distance" ? `${s.stepDistance} ${s.distanceUnit}` : `${Math.round(secs / 60 * 10) / 10}m`;
+          segs.push({
+            topIdx,
+            cls: visCls,
+            weight: Math.max(25, secs),
+            tip: `${s.stepName || s.stepType} · ${durLabel}`,
+          });
+        };
+        (workout.steps || []).forEach((s, topIdx) => {
+          if (s.stepType === "repeat" && Array.isArray(s.steps)) {
+            const n = Math.min(10, Math.max(1, Number(s.numberOfIterations) || 1));
+            for (let i = 0; i < n; i++) {
+              for (const sub of s.steps) pushSeg(sub, topIdx);
+            }
+          } else {
+            pushSeg(s, topIdx);
+          }
+        });
+        const box = $("b-timeline");
+        box.innerHTML = segs
+          .map(
+            (g) => `<div class="timeline-seg ${esc(g.cls)}${st.focusedStep === g.topIdx ? " active-seg" : ""}" data-seg-idx="${g.topIdx}" style="flex:${g.weight} 1 0;" title="${esc(g.tip)}"></div>`
+          )
           .join("");
+        box.querySelectorAll(".timeline-seg").forEach((seg) => {
+          seg.addEventListener("click", () => {
+            st.focusedStep = Number(seg.dataset.segIdx);
+            renderBuilder();
+            const card = $("b-steps-list").querySelector(`[data-top-card="${st.focusedStep}"]`);
+            if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          });
+        });
       };
 
       const cleanWorkoutForExport = (w) => {
@@ -893,9 +983,10 @@
       const renderBuilder = () => {
         if (!st.draft) createNewDraft();
         const w = st.draft.workout;
+        const zones = getLiveZones();
         const mins = estimateWorkoutMinutes(w);
         $("b-heading").textContent = st.selectedId ? "Edit Workout" : "New Workout";
-        $("b-duration-badge").textContent = `~${mins} min · ${(w.steps || []).length} top-level steps`;
+        $("b-duration-badge").textContent = `~${mins} min · ${(w.steps || []).length} blocks`;
         $("b-delete-btn").classList.toggle("hidden", !st.selectedId);
 
         $("b-name").value = w.name || "";
@@ -903,21 +994,34 @@
         $("b-sport").value = w.type || "running";
         $("b-desc").value = w.description || "";
 
-        renderTimeline(w);
+        renderMiniWatch(w, zones);
+        renderTimeline(w, zones);
 
         const renderStepCard = (step, idx, parentIdx = null) => {
           const isRepeat = step.stepType === "repeat";
           const pathAttr = parentIdx === null ? `data-idx="${idx}"` : `data-pidx="${parentIdx}" data-idx="${idx}"`;
+          const topCardAttr = parentIdx === null ? `data-top-card="${idx}"` : "";
+          const focusedCls = parentIdx === null && st.focusedStep === idx ? " is-focused" : "";
+
           if (isRepeat) {
             const nested = (step.steps || []).map((sub, si) => renderStepCard(sub, si, idx)).join("");
-            return `<div class="step-item repeat-box">
+            const reps = Number(step.numberOfIterations) || 4;
+            return `<div class="step-item repeat-box${focusedCls}" ${topCardAttr}>
               <div class="step-row-top">
-                <strong style="font-size:13px;">Repeat Block</strong>
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <label style="font-size:12px;color:var(--muted);">Reps
-                    <input type="number" min="1" max="30" value="${step.numberOfIterations || 4}" style="width:58px;padding:4px 6px;" class="step-reps" ${pathAttr} />
-                  </label>
-                  <button type="button" class="btn btn-ghost btn-xs step-rm" ${pathAttr}>✕</button>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <strong style="font-size:13px;">Repeat Block</strong>
+                  <div class="stepper">
+                    <button type="button" class="reps-dec" ${pathAttr} aria-label="Decrease repeats">−</button>
+                    <input type="number" min="1" max="30" value="${reps}" class="step-reps mono" ${pathAttr} />
+                    <button type="button" class="reps-inc" ${pathAttr} aria-label="Increase repeats">+</button>
+                  </div>
+                  <span class="muted" style="font-size:11.5px;">rounds</span>
+                </div>
+                <div class="step-tools">
+                  <button type="button" class="step-icon-btn step-up" ${pathAttr} title="Move up">↑</button>
+                  <button type="button" class="step-icon-btn step-dn" ${pathAttr} title="Move down">↓</button>
+                  <button type="button" class="step-icon-btn step-dup" ${pathAttr} title="Duplicate">⧉</button>
+                  <button type="button" class="step-icon-btn step-rm" ${pathAttr} title="Remove">✕</button>
                 </div>
               </div>
               <div class="step-nested">${nested}</div>
@@ -925,45 +1029,66 @@
           }
 
           const endType = step.endConditionType || "time";
-          const durVal = endType === "distance" ? step.stepDistance || 1 : Math.round((step.stepDuration || 300) / 60 * 10) / 10;
-          const tType = step.target?.type || "no target";
-          const tVal = Array.isArray(step.target?.value) ? `${step.target.value[0]}-${step.target.value[1]}` : step.target?.value ?? "";
+          const durVal = endType === "distance" ? step.stepDistance || 1 : Math.round(((step.stepDuration || 300) / 60) * 10) / 10;
+          const activePreset = matchZonePreset(step, zones);
+          const paceHint =
+            activePreset === "open"
+              ? "Open effort"
+              : activePreset !== "custom" && zones[activePreset]
+                ? zones[activePreset].label
+                : step.target?.type === "heart rate" && Array.isArray(step.target.value)
+                  ? `${step.target.value[0]}–${step.target.value[1]} bpm`
+                  : "Custom target";
 
-          return `<div class="step-item">
+          const topControls =
+            parentIdx === null
+              ? `<button type="button" class="step-icon-btn step-up" ${pathAttr} title="Move up">↑</button>
+                 <button type="button" class="step-icon-btn step-dn" ${pathAttr} title="Move down">↓</button>
+                 <button type="button" class="step-icon-btn step-dup" ${pathAttr} title="Duplicate">⧉</button>`
+              : "";
+
+          return `<div class="step-item st-${esc(step.stepType || "interval")}${focusedCls}" ${topCardAttr}>
             <div class="step-row-top">
-              <select class="step-type" ${pathAttr} style="width:auto;padding:4px 8px;font-size:12px;">
+              <select class="step-type" ${pathAttr} style="width:auto;padding:4px 26px 4px 9px;font-size:12px;font-weight:600;">
                 ${["warmup", "interval", "recovery", "rest", "cooldown"]
-                  .map((t) => `<option value="${t}"${t === step.stepType ? " selected" : ""}>${t}</option>`)
+                  .map((t) => `<option value="${t}"${t === step.stepType ? " selected" : ""}>${t.charAt(0).toUpperCase() + t.slice(1)}</option>`)
                   .join("")}
               </select>
-              <input type="text" class="step-name" ${pathAttr} value="${esc(step.stepName || "")}" placeholder="Step name" style="flex:1;padding:4px 8px;font-size:12px;" />
-              <button type="button" class="btn btn-ghost btn-xs step-rm" ${pathAttr}>✕</button>
+              <input type="text" class="step-name" ${pathAttr} value="${esc(step.stepName || "")}" placeholder="Step title" style="flex:1;padding:5px 9px;font-size:12.5px;" />
+              <div class="step-tools">
+                ${topControls}
+                <button type="button" class="step-icon-btn step-rm" ${pathAttr} title="Remove">✕</button>
+              </div>
             </div>
-            <div class="step-grid">
-              <label class="field">
-                <span>Duration / Dist</span>
-                <input type="number" step="0.1" min="0.1" class="step-val" ${pathAttr} value="${durVal}" style="padding:5px 7px;font-size:12px;" />
-              </label>
-              <label class="field">
-                <span>Unit</span>
-                <select class="step-unit" ${pathAttr} style="padding:5px 7px;font-size:12px;">
-                  <option value="min"${endType === "time" ? " selected" : ""}>minutes</option>
-                  <option value="km"${endType === "distance" && step.distanceUnit === "km" ? " selected" : ""}>km</option>
-                  <option value="m"${endType === "distance" && step.distanceUnit === "m" ? " selected" : ""}>meters</option>
-                  <option value="mile"${endType === "distance" && step.distanceUnit === "mile" ? " selected" : ""}>miles</option>
-                </select>
-              </label>
-              <label class="field">
-                <span>Target (${tType === "pace" ? "min/km" : tType === "heart rate" ? "bpm" : "none"})</span>
-                <div style="display:flex;gap:4px;">
-                  <select class="step-ttype" ${pathAttr} style="padding:5px 4px;font-size:11px;">
-                    <option value="no target"${tType === "no target" ? " selected" : ""}>None</option>
-                    <option value="pace"${tType === "pace" ? " selected" : ""}>Pace</option>
-                    <option value="heart rate"${tType === "heart rate" ? " selected" : ""}>HR</option>
-                  </select>
-                  ${tType !== "no target" ? `<input type="text" class="step-tval" ${pathAttr} value="${esc(tVal)}" placeholder="${tType === "pace" ? "4.4-4.6" : "140-155"}" style="padding:5px 6px;font-size:11px;" />` : ""}
-                </div>
-              </label>
+
+            <div class="step-ctrl-row">
+              <div class="stepper">
+                <button type="button" class="val-dec" ${pathAttr} aria-label="Decrease">−</button>
+                <input type="number" step="0.5" min="0.1" class="step-val mono" ${pathAttr} value="${durVal}" />
+                <button type="button" class="val-inc" ${pathAttr} aria-label="Increase">+</button>
+              </div>
+              <select class="step-unit" ${pathAttr} style="width:auto;padding:5px 26px 5px 9px;font-size:12px;">
+                <option value="min"${endType === "time" ? " selected" : ""}>min</option>
+                <option value="km"${endType === "distance" && step.distanceUnit === "km" ? " selected" : ""}>km</option>
+                <option value="m"${endType === "distance" && step.distanceUnit === "m" ? " selected" : ""}>m</option>
+                <option value="mile"${endType === "distance" && step.distanceUnit === "mile" ? " selected" : ""}>mi</option>
+              </select>
+              <span class="mono muted" style="font-size:11.5px;margin-left:auto;">${esc(paceHint)}</span>
+            </div>
+
+            <div class="zone-chips" role="group" aria-label="Target zone preset">
+              ${[
+                ["easy", "Easy"],
+                ["marathon", "Marathon"],
+                ["threshold", "Threshold"],
+                ["interval", "Interval"],
+                ["open", "Open"],
+              ]
+                .map(
+                  ([zk, zlbl]) =>
+                    `<button type="button" class="z-chip${activePreset === zk ? " active" : ""}" data-zpreset="${zk}" ${pathAttr}>${zlbl}</button>`
+                )
+                .join("")}
             </div>
           </div>`;
         };
@@ -977,73 +1102,142 @@
           return w.steps[i];
         };
 
+        const syncStepValue = (box, s) => {
+          const val = Math.max(0.1, parseFloat(box.querySelector(".step-val").value) || 1);
+          const u = box.querySelector(".step-unit").value;
+          if (u === "min") {
+            s.endConditionType = "time";
+            s.stepDuration = Math.round(val * 60);
+            delete s.stepDistance;
+            delete s.distanceUnit;
+          } else {
+            s.endConditionType = "distance";
+            s.stepDistance = Math.round(val * 100) / 100;
+            s.distanceUnit = u;
+            delete s.stepDuration;
+          }
+        };
+
         const refreshPreview = () => {
-          $("b-duration-badge").textContent = `~${estimateWorkoutMinutes(w)} min · ${(w.steps || []).length} top-level steps`;
-          renderTimeline(w);
+          const z = getLiveZones();
+          $("b-duration-badge").textContent = `~${estimateWorkoutMinutes(w)} min · ${(w.steps || []).length} blocks`;
+          renderMiniWatch(w, z);
+          renderTimeline(w, z);
           $("b-json-out").textContent = JSON.stringify(cleanWorkoutForExport(w), null, 2);
         };
 
-        $("b-steps-list").querySelectorAll(".step-type").forEach((el) =>
+        const list = $("b-steps-list");
+        list.querySelectorAll(".step-type").forEach((el) =>
           el.addEventListener("change", () => {
             getStepRef(el).stepType = el.value;
-            refreshPreview();
+            renderBuilder();
           })
         );
-        $("b-steps-list").querySelectorAll(".step-name").forEach((el) =>
+        list.querySelectorAll(".step-name").forEach((el) =>
           el.addEventListener("input", () => {
             getStepRef(el).stepName = el.value;
             refreshPreview();
           })
         );
-        $("b-steps-list").querySelectorAll(".step-reps").forEach((el) =>
+        list.querySelectorAll(".step-reps").forEach((el) =>
           el.addEventListener("change", () => {
-            getStepRef(el).numberOfIterations = Math.max(1, parseInt(el.value, 10) || 1);
+            getStepRef(el).numberOfIterations = Math.max(1, Math.min(30, parseInt(el.value, 10) || 1));
             refreshPreview();
           })
         );
-        $("b-steps-list").querySelectorAll(".step-val, .step-unit").forEach((el) =>
-          el.addEventListener("change", () => {
-            const box = el.closest(".step-item");
+        list.querySelectorAll(".reps-dec").forEach((el) =>
+          el.addEventListener("click", () => {
             const s = getStepRef(el);
-            const val = Math.max(0.1, parseFloat(box.querySelector(".step-val").value) || 1);
-            const u = box.querySelector(".step-unit").value;
-            if (u === "min") {
-              s.endConditionType = "time";
-              s.stepDuration = Math.round(val * 60);
-              delete s.stepDistance;
-              delete s.distanceUnit;
-            } else {
-              s.endConditionType = "distance";
-              s.stepDistance = val;
-              s.distanceUnit = u;
-              delete s.stepDuration;
-            }
-            refreshPreview();
-          })
-        );
-        $("b-steps-list").querySelectorAll(".step-ttype").forEach((el) =>
-          el.addEventListener("change", () => {
-            const s = getStepRef(el);
-            if (el.value === "no target") s.target = { type: "no target", value: null, unit: null };
-            else if (el.value === "pace") s.target = { type: "pace", value: [4.5, 4.8], unit: "min_per_km" };
-            else s.target = { type: "heart rate", value: [140, 155], unit: "bpm" };
+            s.numberOfIterations = Math.max(1, (Number(s.numberOfIterations) || 2) - 1);
             renderBuilder();
           })
         );
-        $("b-steps-list").querySelectorAll(".step-tval").forEach((el) =>
-          el.addEventListener("change", () => {
+        list.querySelectorAll(".reps-inc").forEach((el) =>
+          el.addEventListener("click", () => {
             const s = getStepRef(el);
-            const parts = el.value.split("-").map((x) => parseFloat(x.trim())).filter(Number.isFinite);
-            if (parts.length >= 2) s.target.value = [parts[0], parts[1]];
-            else if (parts.length === 1) s.target.value = parts[0];
+            s.numberOfIterations = Math.min(30, (Number(s.numberOfIterations) || 1) + 1);
+            renderBuilder();
+          })
+        );
+        list.querySelectorAll(".val-dec").forEach((el) =>
+          el.addEventListener("click", () => {
+            const box = el.closest(".step-item");
+            const inp = box.querySelector(".step-val");
+            const u = box.querySelector(".step-unit").value;
+            const delta = u === "m" ? 100 : u === "min" ? 1 : 0.5;
+            inp.value = String(Math.max(delta === 100 ? 100 : 0.5, Math.round((parseFloat(inp.value) - delta) * 10) / 10));
+            syncStepValue(box, getStepRef(el));
             refreshPreview();
           })
         );
-        $("b-steps-list").querySelectorAll(".step-rm").forEach((el) =>
+        list.querySelectorAll(".val-inc").forEach((el) =>
+          el.addEventListener("click", () => {
+            const box = el.closest(".step-item");
+            const inp = box.querySelector(".step-val");
+            const u = box.querySelector(".step-unit").value;
+            const delta = u === "m" ? 100 : u === "min" ? 1 : 0.5;
+            inp.value = String(Math.round((parseFloat(inp.value) + delta) * 10) / 10);
+            syncStepValue(box, getStepRef(el));
+            refreshPreview();
+          })
+        );
+        list.querySelectorAll(".step-val, .step-unit").forEach((el) =>
+          el.addEventListener("change", () => {
+            syncStepValue(el.closest(".step-item"), getStepRef(el));
+            refreshPreview();
+          })
+        );
+        list.querySelectorAll(".z-chip").forEach((el) =>
+          el.addEventListener("click", () => {
+            const s = getStepRef(el);
+            const zk = el.dataset.zpreset;
+            const z = getLiveZones();
+            if (zk === "open") {
+              s.target = { type: "no target", value: null, unit: null };
+            } else if (z[zk]) {
+              s.target = { type: "pace", value: [z[zk].range[0], z[zk].range[1]], unit: "min_per_km" };
+            }
+            renderBuilder();
+          })
+        );
+        list.querySelectorAll(".step-up").forEach((el) =>
+          el.addEventListener("click", () => {
+            const i = Number(el.dataset.idx);
+            if (i > 0) {
+              const tmp = w.steps[i - 1];
+              w.steps[i - 1] = w.steps[i];
+              w.steps[i] = tmp;
+              st.focusedStep = i - 1;
+              renderBuilder();
+            }
+          })
+        );
+        list.querySelectorAll(".step-dn").forEach((el) =>
+          el.addEventListener("click", () => {
+            const i = Number(el.dataset.idx);
+            if (i < w.steps.length - 1) {
+              const tmp = w.steps[i + 1];
+              w.steps[i + 1] = w.steps[i];
+              w.steps[i] = tmp;
+              st.focusedStep = i + 1;
+              renderBuilder();
+            }
+          })
+        );
+        list.querySelectorAll(".step-dup").forEach((el) =>
+          el.addEventListener("click", () => {
+            const i = Number(el.dataset.idx);
+            w.steps.splice(i + 1, 0, JSON.parse(JSON.stringify(w.steps[i])));
+            st.focusedStep = i + 1;
+            renderBuilder();
+          })
+        );
+        list.querySelectorAll(".step-rm").forEach((el) =>
           el.addEventListener("click", () => {
             const i = Number(el.dataset.idx);
             if (el.dataset.pidx !== undefined) w.steps[Number(el.dataset.pidx)].steps.splice(i, 1);
             else w.steps.splice(i, 1);
+            st.focusedStep = null;
             renderBuilder();
           })
         );
@@ -1056,10 +1250,12 @@
         st.time = DISTANCES[st.dist].defaultTime;
         $("w-time").value = st.time;
         renderTemplates();
+        renderBuilder();
       });
       $("w-time").addEventListener("change", (e) => {
         st.time = e.target.value;
         renderTemplates();
+        renderBuilder();
       });
       $("w-days").addEventListener("change", (e) => (st.days = Number(e.target.value)));
       $("w-long-day").addEventListener("change", (e) => (st.longDay = Number(e.target.value)));
@@ -1078,11 +1274,13 @@
         st.unit = "km";
         $("w-unit-km").classList.add("active");
         $("w-unit-mi").classList.remove("active");
+        renderBuilder();
       });
       $("w-unit-mi").addEventListener("click", () => {
         st.unit = "mi";
         $("w-unit-mi").classList.add("active");
         $("w-unit-km").classList.remove("active");
+        renderBuilder();
       });
 
       $("w-cal-prev").addEventListener("click", () => {
@@ -1113,23 +1311,54 @@
       });
 
       $("b-new-btn").addEventListener("click", () => createNewDraft());
-      $("b-add-step").addEventListener("click", () => {
-        st.draft.workout.steps.push(makeStep("Run Segment", "Steady effort", 600, "interval", null));
-        renderBuilder();
-      });
-      $("b-add-repeat").addEventListener("click", () => {
-        const zones = calculateZones({ distanceKey: st.dist, inputValue: st.time, unit: st.unit });
-        st.draft.workout.steps.push({
-          stepName: "4x Intervals",
-          stepType: "repeat",
-          numberOfIterations: 4,
-          steps: [
-            makeStep("Work Rep", "Strong controlled pace", 240, "interval", zones.threshold.range),
-            makeStep("Jog Recovery", "Easy float", 90, "recovery", null),
-          ],
+
+      // One-click Step Palette
+      document.querySelectorAll("[data-add-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const z = getLiveZones();
+          const preset = btn.dataset.addPreset;
+          if (preset === "warmup") {
+            st.draft.workout.steps.push(makeStep("Warmup", "Easy aerobic jog", 600, "warmup", z.easy.range));
+          } else if (preset === "easy") {
+            st.draft.workout.steps.push(makeStep("Easy Aerobic", "Conversational effort", 1800, "interval", z.easy.range));
+          } else if (preset === "threshold") {
+            st.draft.workout.steps.push(makeStep("Threshold Cruise", "Comfortably hard rhythm", 900, "interval", z.threshold.range));
+          } else if (preset === "interval") {
+            st.draft.workout.steps.push(makeStep("VO2max Rep", "Strong relaxed form", 180, "interval", z.interval.range));
+          } else if (preset === "cooldown") {
+            st.draft.workout.steps.push(makeStep("Cooldown", "Easy relaxed jog", 600, "cooldown", z.easy.range));
+          } else if (preset === "repeat") {
+            st.draft.workout.steps.push({
+              stepName: "4x Threshold Reps",
+              stepType: "repeat",
+              numberOfIterations: 4,
+              steps: [
+                makeStep("Threshold Rep", "Smooth controlled pace", 300, "interval", z.threshold.range),
+                makeStep("Jog Recovery", "Easy float", 90, "recovery", null),
+              ],
+            });
+          }
+          st.focusedStep = st.draft.workout.steps.length - 1;
+          renderBuilder();
         });
-        renderBuilder();
       });
+
+      // Sync to Watch modal
+      const syncModal = $("sync-modal");
+      if (syncModal && $("open-sync-modal")) {
+        $("open-sync-modal").addEventListener("click", () => syncModal.classList.remove("hidden"));
+        $("close-sync-modal").addEventListener("click", () => syncModal.classList.add("hidden"));
+        syncModal.addEventListener("click", (e) => {
+          if (e.target === syncModal) syncModal.classList.add("hidden");
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") syncModal.classList.add("hidden");
+        });
+        $("copy-sync-cmd").addEventListener("click", async () => {
+          await navigator.clipboard.writeText($("sync-cmd").textContent.trim());
+          showToast("Copied sync command ✓");
+        });
+      }
 
       $("b-name").addEventListener("input", (e) => {
         st.draft.workout.name = e.target.value;
