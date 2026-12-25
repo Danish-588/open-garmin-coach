@@ -58,31 +58,17 @@ export GARMIN_PASSWORD="your_password"
 uvx garmin-workouts-mcp
 ```
 
-### 2. Out-of-Band Authentication with `garth`
+### 2. Interactive Login CLI (Recommended)
 
-Alternatively, you can log in to Garmin Connect once using the `garth` library directly and save your authentication tokens to a directory, which the MCP server will then use for subsequent sessions. This method is useful if you prefer not to store your credentials as environment variables or as part of your MCP client configuration.
+You can log in once from your terminal using the built-in `login` subcommand. It prompts for your email, reads your password silently via `getpass`, supports Garmin MFA prompts, and saves session tokens to `GARTH_HOME` (default `~/.garth`) so you never need to store credentials in environment variables or MCP client configs:
 
-To log in out-of-band:
+```bash
+garmin-workouts-mcp login
+# Or specify a custom token directory:
+garmin-workouts-mcp login --garth-home ~/.garth
+```
 
-1.  Install `garth`:
-    ```bash
-    pip install garth
-    ```
-2.  Run the following Python script in your terminal:
-    ```python
-    import garth
-    from getpass import getpass
-
-    email = input("Enter email address: ")
-    password = getpass("Enter password: ")
-    # If there's MFA, you'll be prompted during the login
-    garth.login(email, password)
-
-    garth.save("~/.garth")
-    ```
-    Follow the prompts to enter your Garmin Connect email and password. Upon successful login, `garth` will save your authentication tokens to `~/.garth`.
-
-    The MCP server will automatically look for these saved tokens. If you wish to store them in a custom location, you can set the `GARTH_HOME` environment variable.
+The MCP server will automatically resume from the saved tokens in `GARTH_HOME` (or `~/.garth`).
 
 ## Usage
 
@@ -98,10 +84,24 @@ generate_workout_data_prompt("10 min warmup, 5x(1km at 4:30 pace, 2min recovery)
 
 ### Upload Workout
 
-Use the `upload_workout` tool to upload structured workout data to Garmin Connect:
+Use the `upload_workout` tool to upload structured workout data (including optional workout-level `description`) to Garmin Connect:
 
 ```
 upload_workout(workout_data_json)
+```
+
+### Bulk Upload and Schedule Workouts
+
+Use the `bulk_upload_and_schedule_workouts` tool to upload and optionally schedule a batch of workouts in one call, with built-in request pacing (`delay_seconds`, default `1.0`) and per-item partial-failure reporting:
+
+```
+bulk_upload_and_schedule_workouts(
+  items=[
+    {"workout": workout_data_1, "date": "2026-05-01"},
+    {"workout": workout_data_2, "date": "2026-05-03"}
+  ],
+  delay_seconds=1.0
+)
 ```
 
 ### Schedule Workout

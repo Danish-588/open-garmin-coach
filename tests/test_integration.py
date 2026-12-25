@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import pytest
 
-from garmin_workouts_mcp.main import login, mcp
+from garmin_workouts_mcp.main import _prompt_mfa, interactive_login, login, main, mcp
 
 
 class TestMCPIntegration:
@@ -25,6 +25,7 @@ class TestMCPIntegration:
             "schedule_workout",
             "delete_workout",
             "upload_workout",
+            "bulk_upload_and_schedule_workouts",
             "generate_workout_data_prompt"
         }
 
@@ -112,3 +113,118 @@ class TestMCPIntegration:
             login()
 
         mock_resume.assert_called_once_with("~/.garth")
+
+
+class TestInteractiveLoginCLI:
+    """Tests for the interactive login CLI subcommand."""
+
+    @patch("garmin_workouts_mcp.main.garth.save")
+    @patch("garmin_workouts_mcp.main.garth.login")
+    @patch("garmin_workouts_mcp.main.getpass.getpass", return_value="secret-pass")
+    @patch("builtins.input", return_value="  runner@example.com  ")
+    @patch.dict("os.environ", {}, clear=True)
+    def test_interactive_login_default_garth_home(
+        self, mock_input, mock_getpass, mock_garth_login, mock_save, capsys
+    ):
+        """Test interactive login saves tokens to ~/.garth by default and passes prompt_mfa."""
+        interactive_login()
+
+        mock_input.assert_called_once_with("Garmin Connect email: ")
+        mock_getpass.assert_called_once_with("Garmin Connect password: ")
+        mock_garth_login.assert_called_once_with(
+            "runner@example.com", "secret-pass", prompt_mfa=_prompt_mfa
+        )
+        mock_save.assert_called_once_with("~/.garth")
+        captured = capsys.readouterr()
+        assert "~/.garth" in captured.out
+        assert "secret-pass" not in captured.out
+
+    @patch("garmin_workouts_mcp.main.garth.save")
+    @patch("garmin_workouts_mcp.main.garth.login")
+    @patch("garmin_workouts_mcp.main.getpass.getpass", return_value="secret-pass")
+    @patch("builtins.input", side_effect=["runner@example.com", "  123456  "])
+    @patch.dict("os.environ", {"GARTH_HOME": "/tmp/custom-garth"}, clear=True)
+    def test_interactive_login_respects_garth_home_and_mfa_prompt(
+        self, mock_input, mock_getpass, mock_garth_login, mock_save
+    ):
+        """Test GARTH_HOME env var and MFA callback invocation."""
+        captured_mfa = {}
+
+        def fake_login(email, password, prompt_mfa=None):
+            captured_mfa["code"] = prompt_mfa()
+
+        mock_garth_login.side_effect = fake_login
+
+        interactive_login()
+
+        assert captured_mfa["code"] == "123456"
+        mock_save.assert_called_once_with("/tmp/custom-garth")
+
+    @patch("garmin_workouts_mcp.main.garth.save")
+    @patch("garmin_workouts_mcp.main.garth.login", side_effect=Exception("Bad creds"))
+    @patch("garmin_workouts_mcp.main.getpass.getpass", return_value="wrong-pass")
+    @patch("builtins.input", return_value="runner@example.com")
+    @patch("garmin_workouts_mcp.main.sys.exit")
+    @patch("garmin_workouts_mcp.main.logger")
+    def test_interactive_login_failure_does_not_save(
+        self, mock_logger, mock_exit, mock_input, mock_getpass, mock_garth_login, mock_save
+    ):
+        """Test failed interactive login exits without calling garth.save."""
+        interactive_login()
+
+        mock_logger.error.assert_called_once()
+        mock_exit.assert_called_once_with(1)
+        mock_save.assert_not_called()
+
+    @patch("garmin_workouts_mcp.main.garth.save")
+    @patch("garmin_workouts_mcp.main.garth.login")
+    @patch("garmin_workouts_mcp.main.getpass.getpass", return_value="")
+    @patch("builtins.input", return_value="runner@example.com")
+    @patch("garmin_workouts_mcp.main.sys.exit")
+    @patch("garmin_workouts_mcp.main.logger")
+    def test_interactive_login_empty_password_exits(
+        self, mock_logger, mock_exit, mock_input, mock_getpass, mock_garth_login, mock_save
+    ):
+        """Test empty password exits without calling garth.login or garth.save."""
+        interactive_login()
+
+        mock_garth_login.assert_not_called()
+        mock_save.assert_not_called()
+        mock_exit.assert_called_once_with(1)
+
+    @patch("garmin_workouts_mcp.main.garth.save")
+    @patch("garmin_workouts_mcp.main.garth.login")
+    @patch("builtins.input", side_effect=KeyboardInterrupt)
+    @patch("garmin_workouts_mcp.main.sys.exit")
+    def test_interactive_login_keyboard_interrupt_exits_cleanly(
+        self, mock_exit, mock_input, mock_garth_login, mock_save
+    ):
+        """Test Ctrl+C during prompt exits cleanly without saving."""
+        interactive_login()
+
+        mock_garth_login.assert_not_called()
+        mock_save.assert_not_called()
+        mock_exit.assert_called_once_with(1)
+
+    @patch("garmin_workouts_mcp.main.mcp.run")
+    @patch("garmin_workouts_mcp.main.login")
+    @patch("garmin_workouts_mcp.main.interactive_login")
+    def test_main_routes_login_subcommand(self, mock_interactive, mock_login, mock_run):
+        """Test `garmin-workouts-mcp login --garth-home` runs interactive_login and not mcp.run."""
+        main(["login", "--garth-home", "/custom/path"])
+
+        mock_interactive.assert_called_once_with(garth_home="/custom/path")
+        mock_login.assert_not_called()
+        mock_run.assert_not_called()
+
+    @patch("garmin_workouts_mcp.main.mcp.run")
+    @patch("garmin_workouts_mcp.main.login")
+    @patch("garmin_workouts_mcp.main.interactive_login")
+    def test_main_default_starts_mcp_server(self, mock_interactive, mock_login, mock_run):
+        """Test invoking `garmin-workouts-mcp` with no subcommand starts the MCP server."""
+        main([])
+
+        mock_interactive.assert_not_called()
+        mock_login.assert_called_once_with()
+        mock_run.assert_called_once_with()
+

@@ -351,3 +351,38 @@ def test_make_payload_structured_easy_run():
     # targetValueOne should be the faster pace (6.37 min/km), targetValueTwo the slower (6.83 min/km)
     assert cooldown_step["targetValueOne"] == pytest.approx(1000 / (6.37 * 60))
     assert cooldown_step["targetValueTwo"] == pytest.approx(1000 / (6.83 * 60))
+
+
+def test_make_payload_preserves_workout_description():
+    """Test that workout-level description is included in the Garmin payload."""
+    workout_data = {
+        "name": "Long Run",
+        "description": "Start at 6:00 AM. Fuel 60g carbs/hr.",
+        "type": "running",
+        "steps": [
+            {"stepType": "interval", "stepDuration": 3600},
+        ],
+    }
+
+    payload = make_payload(workout_data)
+    assert payload["description"] == "Start at 6:00 AM. Fuel 60g carbs/hr."
+
+
+def test_make_payload_omits_missing_or_empty_description():
+    """Test that description is omitted when not provided, None, or empty."""
+    base = {
+        "name": "Easy Run",
+        "type": "running",
+        "steps": [{"stepType": "interval", "stepDuration": 1800}],
+    }
+
+    assert "description" not in make_payload(base)
+    assert "description" not in make_payload({**base, "description": None})
+    assert "description" not in make_payload({**base, "description": ""})
+
+
+def test_walking_not_in_default_pace_or_sport_types():
+    """Test that unsupported walking sport type is absent from DEFAULT_PACE and raises ValueError."""
+    assert "walking" not in DEFAULT_PACE
+    with pytest.raises(ValueError, match="Unsupported sport type: walking"):
+        get_sport_type("walking")

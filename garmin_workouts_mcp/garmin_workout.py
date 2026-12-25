@@ -47,7 +47,6 @@ DEFAULT_PACE = {
     "running": 0.36,      # ~6:00 min/km or ~9:40 min/mile
     "cycling": 0.05,      # ~3:00 min/km or ~5:00 min/mile (12 mph)
     "swimming": 0.5,      # ~8:20 min/100m
-    "walking": 0.3,       # ~5:00 min/km
     "strength": 0.36,     # Same as running
     "cardio": 0.36,       # Same as running
 }
@@ -78,6 +77,9 @@ def make_payload(workout: dict) -> dict:
         "estimatedDistanceInMeters": 0,
         "estimateType": None,
     }
+
+    if workout.get("description"):
+        payload["description"] = workout["description"]
 
     segment = {
         "segmentOrder": 1,

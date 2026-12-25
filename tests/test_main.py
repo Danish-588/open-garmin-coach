@@ -588,6 +588,8 @@ class TestGenerateWorkoutDataPrompt:
         assert "JSON" in result["prompt"]
         assert "upload_workout" in result["prompt"]
         assert "min/km" in result["prompt"]
+        assert '"description"' in result["prompt"]
+        assert '"walking"' not in result["prompt"]
 
 
 class TestUploadWorkout:
@@ -792,3 +794,175 @@ class TestGetCalendar:
             get_calendar_func(2025, 6)
 
         mock_connectapi.assert_called_once_with("/calendar-service/year/2025/month/5")
+
+
+class TestBulkUploadAndScheduleWorkouts:
+    """Test cases for the bulk_upload_and_schedule_workouts tool."""
+
+    @staticmethod
+    def _sample_workout(name: str = "Easy Run", description: str | None = None) -> dict:
+        workout = {
+            "name": name,
+            "type": "running",
+            "steps": [{"stepType": "interval", "stepDuration": 1800}],
+        }
+        if description is not None:
+            workout["description"] = description
+        return workout
+
+    @patch("garmin_workouts_mcp.main.time.sleep")
+    @patch("garmin_workouts_mcp.main.garth.connectapi")
+    def test_bulk_upload_and_schedule_success_with_pacing(self, mock_connectapi, mock_sleep):
+        """Test uploading and scheduling multiple workouts with pacing between API calls."""
+        import garmin_workouts_mcp.main as main_module
+
+        mock_connectapi.side_effect = [
+            {"workoutId": 101},
+            {"workoutScheduleId": 201},
+            {"workoutId": 102},
+            {"workoutScheduleId": 202},
+        ]
+
+        items = [
+            {"workout": self._sample_workout("Run 1", "Fuel 40g/hr"), "date": "2026-05-01"},
+            {"workout": self._sample_workout("Run 2"), "date": "2026-05-03"},
+        ]
+
+        result = main_module.bulk_upload_and_schedule_workouts(items, delay_seconds=0.5)
+
+        assert result["total"] == 2
+        assert result["succeeded"] == 2
+        assert result["partial"] == 0
+        assert result["failed"] == 0
+        assert result["results"] == [
+            {
+                "index": 0,
+                "name": "Run 1",
+                "date": "2026-05-01",
+                "status": "succeeded",
+                "failedStage": None,
+                "workoutId": "101",
+                "workoutScheduleId": "201",
+                "error": None,
+            },
+            {
+                "index": 1,
+                "name": "Run 2",
+                "date": "2026-05-03",
+                "status": "succeeded",
+                "failedStage": None,
+                "workoutId": "102",
+                "workoutScheduleId": "202",
+                "error": None,
+            },
+        ]
+        # 4 API calls => 3 sleeps between consecutive calls (no leading or trailing sleep)
+        assert mock_sleep.call_count == 3
+        mock_sleep.assert_called_with(0.5)
+        # First upload payload should carry workout-level description
+        first_payload = mock_connectapi.call_args_list[0].kwargs["json"]
+        assert first_payload["description"] == "Fuel 40g/hr"
+
+    @patch("garmin_workouts_mcp.main.time.sleep")
+    @patch("garmin_workouts_mcp.main.garth.connectapi")
+    def test_bulk_upload_without_date_and_zero_delay(self, mock_connectapi, mock_sleep):
+        """Test upload-only items when date is omitted and delay_seconds is 0."""
+        import garmin_workouts_mcp.main as main_module
+
+        mock_connectapi.return_value = {"workoutId": "301"}
+
+        result = main_module.bulk_upload_and_schedule_workouts(
+            [{"workout": self._sample_workout("Unscheduled Run")}],
+            delay_seconds=0,
+        )
+
+        assert result["total"] == 1
+        assert result["succeeded"] == 1
+        assert result["results"][0]["workoutId"] == "301"
+        assert result["results"][0]["workoutScheduleId"] is None
+        assert result["results"][0]["date"] is None
+        mock_connectapi.assert_called_once()
+        mock_sleep.assert_not_called()
+
+    @patch("garmin_workouts_mcp.main.time.sleep")
+    @patch("garmin_workouts_mcp.main.garth.connectapi")
+    def test_bulk_partial_failures_and_local_validation(self, mock_connectapi, mock_sleep):
+        """Test validation failure, upload failure, and schedule failure in one batch."""
+        import garmin_workouts_mcp.main as main_module
+
+        # Item 0: invalid date -> fails locally before any API call (no orphan upload)
+        # Item 1: upload raises 429 -> failed at upload
+        # Item 2: upload succeeds (401), schedule raises error -> partial with workoutId preserved
+        # Item 3: upload succeeds (402), schedule succeeds (502) -> succeeded
+        mock_connectapi.side_effect = [
+            Exception("429 Too Many Requests"),
+            {"workoutId": "401"},
+            Exception("Schedule endpoint error"),
+            {"workoutId": "402"},
+            {"workoutScheduleId": "502"},
+        ]
+
+        items = [
+            {"workout": self._sample_workout("Bad Date"), "date": "05/01/2026"},
+            {"workout": self._sample_workout("Upload Fail"), "date": "2026-05-02"},
+            {"workout": self._sample_workout("Schedule Fail"), "date": "2026-05-03"},
+            {"workout": self._sample_workout("All Good"), "date": "2026-05-04"},
+        ]
+
+        result = main_module.bulk_upload_and_schedule_workouts(items, delay_seconds=1.0)
+
+        assert result["total"] == 4
+        assert result["succeeded"] == 1
+        assert result["partial"] == 1
+        assert result["failed"] == 2
+
+        assert result["results"][0]["status"] == "failed"
+        assert result["results"][0]["failedStage"] == "validate"
+        assert result["results"][0]["workoutId"] is None
+
+        assert result["results"][1]["status"] == "failed"
+        assert result["results"][1]["failedStage"] == "upload"
+        assert "429 Too Many Requests" in result["results"][1]["error"]
+
+        assert result["results"][2]["status"] == "partial"
+        assert result["results"][2]["failedStage"] == "schedule"
+        assert result["results"][2]["workoutId"] == "401"
+        assert result["results"][2]["workoutScheduleId"] is None
+
+        assert result["results"][3]["status"] == "succeeded"
+        assert result["results"][3]["workoutId"] == "402"
+        assert result["results"][3]["workoutScheduleId"] == "502"
+
+        # 5 API calls total => 4 sleeps between calls (item 0 made no API call)
+        assert mock_connectapi.call_count == 5
+        assert mock_sleep.call_count == 4
+
+    @patch("garmin_workouts_mcp.main.time.sleep")
+    @patch("garmin_workouts_mcp.main.garth.connectapi")
+    def test_bulk_empty_and_malformed_items(self, mock_connectapi, mock_sleep):
+        """Test empty batch and malformed item entries."""
+        import garmin_workouts_mcp.main as main_module
+
+        empty_res = main_module.bulk_upload_and_schedule_workouts([])
+        assert empty_res == {
+            "total": 0,
+            "succeeded": 0,
+            "partial": 0,
+            "failed": 0,
+            "results": [],
+        }
+
+        bad_res = main_module.bulk_upload_and_schedule_workouts(["not-a-dict", {"workout": None}])
+        assert bad_res["failed"] == 2
+        assert bad_res["results"][0]["failedStage"] == "validate"
+        assert bad_res["results"][1]["failedStage"] == "validate"
+        mock_connectapi.assert_not_called()
+        mock_sleep.assert_not_called()
+
+    def test_bulk_negative_delay_raises_value_error(self):
+        """Test negative delay_seconds raises ValueError."""
+        import garmin_workouts_mcp.main as main_module
+
+        with pytest.raises(ValueError, match="delay_seconds must be non-negative"):
+            main_module.bulk_upload_and_schedule_workouts([], delay_seconds=-1.0)
+

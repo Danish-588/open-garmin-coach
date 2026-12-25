@@ -1,6 +1,9 @@
+import argparse
+import getpass
 import logging
 import os
 import sys
+import time
 from datetime import datetime
 
 import garth
@@ -137,7 +140,7 @@ def schedule_workout(workout_id: str, date: str) -> dict:
 
     Raises:
         ValueError: If the date format is incorrect.
-        Exception: If scheduling the workout fails.
+        RuntimeError: If scheduling the workout fails.
     """
 
     # verify date format
@@ -191,7 +194,7 @@ def upload_workout(workout_data: dict) -> dict:
         The uploaded workout's ID on Garmin Connect.
 
     Raises:
-        Exception: If the upload fails or the workout ID is not returned.
+        RuntimeError: If the upload fails or the workout ID is not returned.
     """
 
     logger.info("Workout data received from client: %s", workout_data)
@@ -218,6 +221,188 @@ def upload_workout(workout_data: dict) -> dict:
 
     except Exception as e:  # noqa: BLE001
         raise RuntimeError(f"Failed to upload workout to Garmin Connect: {e}")
+
+
+@mcp.tool
+def bulk_upload_and_schedule_workouts(
+    items: list[dict],
+    delay_seconds: float = 1.0,
+) -> dict:
+    """
+    Upload and optionally schedule multiple structured workouts on Garmin Connect
+    with built-in request pacing and per-item partial-failure reporting.
+
+    Each item is validated locally (including its schedule date) before any Garmin
+    API call is made for that item so malformed inputs do not leave orphaned workouts.
+    If an item fails to upload or schedule, processing continues for the remaining
+    items and the returned report records every workoutId, workoutScheduleId, and error.
+
+    Args:
+        items: List of workout entries. Each entry is a dictionary with:
+            - "workout" (dict, required): Structured workout data compatible with `upload_workout`.
+            - "date" (str, optional): ISO date string (YYYY-MM-DD) on which to schedule
+              the workout after uploading. Omit or set to null to upload without scheduling.
+        delay_seconds: Seconds to sleep between consecutive Garmin Connect API requests
+            to avoid HTTP 429 rate limits (default: 1.0). Must be >= 0.
+
+    Returns:
+        A summary dictionary with counts (`total`, `succeeded`, `partial`, `failed`)
+        and a `results` list containing per-item status, IDs, and any error details.
+
+    Raises:
+        ValueError: If `delay_seconds` is negative.
+    """
+    if delay_seconds < 0:
+        raise ValueError("delay_seconds must be non-negative")
+
+    results = []
+    succeeded = 0
+    partial = 0
+    failed = 0
+    api_call_made = False
+
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            failed += 1
+            results.append({
+                "index": index,
+                "name": None,
+                "date": None,
+                "status": "failed",
+                "failedStage": "validate",
+                "workoutId": None,
+                "workoutScheduleId": None,
+                "error": "Each item must be a dictionary with a 'workout' key",
+            })
+            continue
+
+        workout = item.get("workout")
+        date = item.get("date")
+        name = workout.get("name") if isinstance(workout, dict) else None
+
+        # Validate workout payload and date locally before calling Garmin API
+        try:
+            if not isinstance(workout, dict):
+                raise TypeError("Item 'workout' must be a dictionary")
+
+            if date is not None:
+                if not isinstance(date, str):
+                    raise TypeError("Date must be in ISO format (YYYY-MM-DD)")
+                try:
+                    datetime.strptime(date, "%Y-%m-%d")
+                except ValueError:
+                    raise ValueError("Date must be in ISO format (YYYY-MM-DD)")
+
+            payload = make_payload(workout)
+        except Exception as e:  # noqa: BLE001
+            failed += 1
+            results.append({
+                "index": index,
+                "name": name,
+                "date": date,
+                "status": "failed",
+                "failedStage": "validate",
+                "workoutId": None,
+                "workoutScheduleId": None,
+                "error": str(e),
+            })
+            continue
+
+        # Upload workout
+        if api_call_made and delay_seconds > 0:
+            time.sleep(delay_seconds)
+        api_call_made = True
+
+        try:
+            upload_result = garth.connectapi(
+                CREATE_WORKOUT_ENDPOINT, method="POST", json=payload
+            )
+            workout_id = (
+                upload_result.get("workoutId")
+                if isinstance(upload_result, dict)
+                else None
+            )
+            if workout_id is None:
+                raise RuntimeError("No workout ID returned")
+            workout_id = str(workout_id)
+        except Exception as e:  # noqa: BLE001
+            failed += 1
+            results.append({
+                "index": index,
+                "name": name,
+                "date": date,
+                "status": "failed",
+                "failedStage": "upload",
+                "workoutId": None,
+                "workoutScheduleId": None,
+                "error": str(e),
+            })
+            continue
+
+        # Schedule workout if date was provided
+        if date is None:
+            succeeded += 1
+            results.append({
+                "index": index,
+                "name": name,
+                "date": None,
+                "status": "succeeded",
+                "failedStage": None,
+                "workoutId": workout_id,
+                "workoutScheduleId": None,
+                "error": None,
+            })
+            continue
+
+        if delay_seconds > 0:
+            time.sleep(delay_seconds)
+
+        try:
+            endpoint = SCHEDULE_WORKOUT_ENDPOINT.format(workout_id=workout_id)
+            schedule_result = garth.connectapi(
+                endpoint, method="POST", json={"date": date}
+            )
+            schedule_id = (
+                schedule_result.get("workoutScheduleId")
+                if isinstance(schedule_result, dict)
+                else None
+            )
+            if schedule_id is None:
+                raise RuntimeError(f"Scheduling workout failed: {schedule_result}")
+        except Exception as e:  # noqa: BLE001
+            partial += 1
+            results.append({
+                "index": index,
+                "name": name,
+                "date": date,
+                "status": "partial",
+                "failedStage": "schedule",
+                "workoutId": workout_id,
+                "workoutScheduleId": None,
+                "error": str(e),
+            })
+            continue
+
+        succeeded += 1
+        results.append({
+            "index": index,
+            "name": name,
+            "date": date,
+            "status": "succeeded",
+            "failedStage": None,
+            "workoutId": workout_id,
+            "workoutScheduleId": str(schedule_id),
+            "error": None,
+        })
+
+    return {
+        "total": len(items),
+        "succeeded": succeeded,
+        "partial": partial,
+        "failed": failed,
+        "results": results,
+    }
+
 
 @mcp.tool
 def get_calendar(year: int, month: int, day: int | None = None, start: int = 1) -> dict:
@@ -307,13 +492,15 @@ def generate_workout_data_prompt(description: str) -> dict:
 
     Requirements:
     - The output must be valid JSON.
+    - Optionally include a top-level "description" string for workout-level notes (e.g., fueling, effort cues, logistics).
     - For pace targets, use decimal minutes per km (e.g., 4:40 min/km = 4.67 minutes per km)
     - For time-based steps, use stepDuration in seconds
     - For distance-based steps, use stepDistance with appropriate distanceUnit
     - Use the following structure for the workout object:
     {{
     "name": "Workout Name",
-    "type": "running" | "cycling" | "swimming" | "walking" | "cardio" | "strength",
+    "description": "Optional workout-level notes",
+    "type": "running" | "cycling" | "swimming" | "cardio" | "strength",
     "steps": [
         {{
         "stepName": "Step Name",
@@ -340,6 +527,41 @@ def generate_workout_data_prompt(description: str) -> dict:
     - For no target: "type": "no target", "value": null, "unit": null
     """}
 
+def _prompt_mfa() -> str:
+    """Prompt interactively for a Garmin Connect MFA code."""
+    return input("MFA code: ").strip()
+
+
+def interactive_login(garth_home: str | None = None) -> None:
+    """Interactively log in to Garmin Connect and save session tokens."""
+    target_home = garth_home or os.environ.get("GARTH_HOME", "~/.garth")
+
+    try:
+        email = input("Garmin Connect email: ").strip()
+        password = getpass.getpass("Garmin Connect password: ")
+    except (KeyboardInterrupt, EOFError):
+        logger.error("Login cancelled.")
+        sys.exit(1)
+        return
+
+    if not email or not password:
+        logger.error("Email and password are required.")
+        sys.exit(1)
+        return
+
+    try:
+        garth.login(email, password, prompt_mfa=_prompt_mfa)
+    except (KeyboardInterrupt, EOFError):
+        logger.error("Login cancelled.")
+        sys.exit(1)
+    except Exception as e:  # noqa: BLE001
+        logger.error("Login failed: %s", e)
+        sys.exit(1)
+    else:
+        garth.save(target_home)
+        print(f"Login successful. Tokens saved to {target_home}")
+
+
 def login():
     """Login to Garmin Connect."""
     garth_home = os.environ.get("GARTH_HOME", "~/.garth")
@@ -350,7 +572,11 @@ def login():
         password = os.environ.get("GARMIN_PASSWORD")
 
         if not email or not password:
-            raise ValueError("Garmin email and password must be provided via environment variables (GARMIN_EMAIL, GARMIN_PASSWORD).")
+            raise ValueError(
+                "Garmin email and password must be provided via environment variables "
+                "(GARMIN_EMAIL, GARMIN_PASSWORD). Or run 'garmin-workouts-mcp login' "
+                "to authenticate interactively."
+            )
 
         try:
             garth.login(email, password)
@@ -361,10 +587,39 @@ def login():
             # Save credentials for future use
             garth.save(garth_home)
 
-def main():
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    """Build the CLI argument parser for garmin-workouts-mcp."""
+    parser = argparse.ArgumentParser(
+        prog="garmin-workouts-mcp",
+        description="Garmin Connect Workouts MCP Server",
+    )
+    subparsers = parser.add_subparsers(dest="command")
+
+    login_parser = subparsers.add_parser(
+        "login",
+        help="Interactively log in to Garmin Connect and save tokens locally.",
+    )
+    login_parser.add_argument(
+        "--garth-home",
+        default=None,
+        help="Directory to store Garmin session tokens (defaults to GARTH_HOME or ~/.garth).",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None):
     """Main entry point for the console script."""
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+
+    if args.command == "login":
+        interactive_login(garth_home=args.garth_home)
+        return
+
     login()
     mcp.run()
+
 
 if __name__ == "__main__":
     main()
