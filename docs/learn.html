@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Learn Running, Philosophies &amp; Zones — open-garmin-coach</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230066cc'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-page="learn">
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>open-garmin-coach</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link" href="index.html">Home</a>
+        <a class="nav-link" href="workouts.html">Workouts</a>
+        <a class="nav-link active" href="learn.html">Learn</a>
+        <a class="nav-link" href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">◐</button>
+        <a href="index.html#get-started" class="btn btn-primary btn-sm">Run Locally</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="page-head">
+      <div>
+        <h1>Learn Running &amp; Training Philosophies</h1>
+        <p class="muted">Compare proven coaching frameworks, calculate your exact pace &amp; HR zones, and plan race day.</p>
+      </div>
+      <div class="segmented" role="group" aria-label="Units">
+        <button id="l-unit-km" class="seg-btn active">km</button>
+        <button id="l-unit-mi" class="seg-btn">mi</button>
+      </div>
+    </section>
+
+    <!-- 7 TRAINING PHILOSOPHIES -->
+    <section id="philosophies">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+        <h2 style="font-size:24px;">7 Training Philosophies</h2>
+        <span class="muted" style="font-size:13px;">Original educational summaries — pick one to pre-load the Workout Builder.</span>
+      </div>
+      <div id="l-phil-grid" class="phil-grid"></div>
+    </section>
+
+    <!-- INTERACTIVE CALCULATORS -->
+    <section id="calculators">
+      <h2 style="font-size:24px;margin-bottom:14px;">Interactive Pace, Heart-Rate &amp; Race Calculators</h2>
+      <div class="calc-grid">
+        <!-- VDOT & HR ZONES -->
+        <div class="panel-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <h3>VDOT Pace &amp; Heart-Rate Zones</h3>
+            <span id="l-vdot-badge" class="info-pill mono">VDOT —</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+            <label class="field">
+              <span>Recent Race Distance</span>
+              <select id="l-z-dist">
+                <option value="5k">5K</option>
+                <option value="10k" selected>10K</option>
+                <option value="half">Half Marathon</option>
+                <option value="marathon">Marathon</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Finish Time (MM:SS or H:MM:SS)</span>
+              <input id="l-z-time" type="text" value="45:00" />
+            </label>
+            <label class="field">
+              <span>Max HR (bpm, optional)</span>
+              <input id="l-z-maxhr" type="number" min="120" max="230" value="190" />
+            </label>
+            <label class="field">
+              <span>Resting HR (bpm, optional)</span>
+              <input id="l-z-rhr" type="number" min="35" max="110" value="50" />
+            </label>
+          </div>
+          <table class="zones-table">
+            <thead>
+              <tr><th>Zone</th><th>Pace</th><th>Heart Rate</th><th>Purpose</th></tr>
+            </thead>
+            <tbody id="l-zones-body"></tbody>
+          </table>
+          <div id="l-equiv-races" class="pill-row" style="margin-top:4px;"></div>
+        </div>
+
+        <!-- RACE STRATEGY & FUELING -->
+        <div class="panel-card">
+          <h3>Race-Day Splits &amp; Fueling</h3>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">
+            <label class="field">
+              <span>Race</span>
+              <select id="l-r-dist">
+                <option value="5k">5K</option>
+                <option value="10k">10K</option>
+                <option value="half">Half Marathon</option>
+                <option value="marathon" selected>Marathon</option>
+                <option value="50k">50K Ultra</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Goal Time</span>
+              <input id="l-r-time" type="text" value="3:30:00" />
+            </label>
+            <label class="field">
+              <span>Strategy</span>
+              <select id="l-r-strat">
+                <option value="negative_split" selected>Negative Split</option>
+                <option value="even">Even Effort</option>
+                <option value="conservative_start">Conservative Start</option>
+              </select>
+            </label>
+          </div>
+          <table class="zones-table">
+            <thead>
+              <tr><th>Checkpoint</th><th>Target Pace</th><th>Elapsed</th></tr>
+            </thead>
+            <tbody id="l-splits-body"></tbody>
+          </table>
+          <div id="l-fueling" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RUNNING FUNDAMENTALS -->
+    <section id="fundamentals">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+        <h2 style="font-size:24px;">Running Fundamentals</h2>
+        <span class="muted" style="font-size:13px;">The physiology behind every workout open-garmin-coach schedules.</span>
+      </div>
+      <div class="fundamentals-grid">
+        <article class="guide-card">
+          <span class="guide-num mono">01</span>
+          <h3>Keep Easy Days Truly Easy</h3>
+          <p>Roughly 75–80% of weekly volume should feel conversational. Easy aerobic running builds capillary density and mitochondrial volume without digging a recovery hole before your key workouts.</p>
+        </article>
+        <article class="guide-card">
+          <span class="guide-num mono">02</span>
+          <h3>Progressive Load &amp; Deloads</h3>
+          <p>Fitness adapts during recovery, not during the workout itself. Every 3rd or 4th week, dropping volume by ~20–25% lets tendons and glycogen stores absorb the block.</p>
+        </article>
+        <article class="guide-card">
+          <span class="guide-num mono">03</span>
+          <h3>A, B, and C Race Priorities</h3>
+          <p>Peak only for 1–2 A-races per year with a 1–2 week taper. Treat B-races as sharp tune-ups (mini-taper + 2 easy recovery days) and C-races as fun structured training runs.</p>
+        </article>
+        <article class="guide-card">
+          <span class="guide-num mono">04</span>
+          <h3>Never Stack Hard Days</h3>
+          <p>Spacing threshold, VO2max, and long runs with at least one easy or rest day between them dramatically cuts injury risk while keeping workout quality high.</p>
+        </article>
+        <article class="guide-card">
+          <span class="guide-num mono">05</span>
+          <h3>Practice Fueling on Long Runs</h3>
+          <p>For efforts over 75 minutes, train your gut with 45–60g carbs/hour and steady electrolytes. Never test a new gel or hydration plan for the first time on race morning.</p>
+        </article>
+        <article class="guide-card">
+          <span class="guide-num mono">06</span>
+          <h3>Read Garmin Readiness &amp; HRV</h3>
+          <p>One low-readiness morning isn't a crisis, but 3+ days of suppressed HRV plus elevated resting HR is your watch telling you to swap a hard session for an easy shakeout.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- TRAIL EDITORIAL CTA -->
+    <section style="padding-bottom:72px;">
+      <div class="editorial-grid">
+        <img src="assets/trail-ridge.jpg" alt="Trail runner on a mountain ridge" class="editorial-photo" loading="lazy" />
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <span class="eyebrow" style="margin:0;">Put It Into Practice</span>
+          <h2 style="font-size:28px;">Ready to build your next block?</h2>
+          <p class="muted">Jump into the interactive Workout Builder to design structured repeat sessions, or run <code class="mono">open-garmin-coach app</code> to sync directly with your real Garmin calendar.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+            <a href="workouts.html" class="btn btn-primary btn-sm">Open Workout Builder</a>
+            <a href="index.html#get-started" class="btn btn-secondary btn-sm">Launch Local App</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>open-garmin-coach · Community fork of <a href="https://github.com/st3v/garmin-workouts-mcp" target="_blank" rel="noopener">st3v/garmin-workouts-mcp</a> (MIT)</span>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="workouts.html">Workouts</a>
+        <a href="https://github.com/Danish-588/open-garmin-coach#security--privacy" target="_blank" rel="noopener">Security &amp; Privacy</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -124,7 +124,13 @@
           <span class="legend-item"><i class="dot dot-quality"></i>Quality</span>
           <span class="legend-item"><i class="dot dot-long"></i>Long</span>
           <span class="legend-item"><i class="dot dot-done"></i>Completed</span>
-          <span class="legend-hint">Drag any scheduled workout to reschedule</span>
+          <span id="cal-summary" class="mono muted" style="font-size:12px;"></span>
+          <span class="legend-hint">Drag templates or workouts onto any day</span>
+        </div>
+
+        <div class="template-shelf" aria-label="Quick workout templates">
+          <span class="shelf-label">Quick add:</span>
+          <div id="local-template-shelf" class="template-shelf-items"></div>
         </div>
 
         <div class="cal-weekdays" aria-hidden="true">

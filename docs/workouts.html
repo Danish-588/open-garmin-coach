@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Workouts &amp; Calendar — open-garmin-coach</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230066cc'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-page="workouts">
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>open-garmin-coach</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link" href="index.html">Home</a>
+        <a class="nav-link active" href="workouts.html">Workouts</a>
+        <a class="nav-link" href="learn.html">Learn</a>
+        <a class="nav-link" href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">◐</button>
+        <a href="index.html#get-started" class="btn btn-primary btn-sm">Run Locally</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="page-head">
+      <div>
+        <h1>Workouts &amp; Training Calendar</h1>
+        <p class="muted">Drag templates onto any day, build structured repeat workouts step-by-step, and export to Garmin or <code class="mono">.ics</code>.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <div class="segmented" role="group" aria-label="Units">
+          <button id="w-unit-km" class="seg-btn active">km</button>
+          <button id="w-unit-mi" class="seg-btn">mi</button>
+        </div>
+        <button id="w-export-ics" class="btn btn-secondary btn-sm">Export .ics</button>
+        <button id="w-copy-bulk" class="btn btn-primary btn-sm">Copy Bulk JSON</button>
+      </div>
+    </section>
+
+    <!-- PLAN GENERATOR BAR -->
+    <section class="prefs-bar" aria-label="Training block settings">
+      <label class="field">
+        <span>Philosophy</span>
+        <select id="w-phil"></select>
+      </label>
+      <label class="field">
+        <span>Race Distance</span>
+        <select id="w-dist"></select>
+      </label>
+      <label class="field">
+        <span>Goal Time</span>
+        <input id="w-time" type="text" value="1:42:00" placeholder="1:42:00" />
+      </label>
+      <label class="field">
+        <span>Long Run Day · Runs/wk</span>
+        <div style="display:flex;gap:6px;">
+          <select id="w-long-day" aria-label="Long run day">
+            <option value="6" selected>Sun</option>
+            <option value="5">Sat</option>
+            <option value="4">Fri</option>
+            <option value="2">Wed</option>
+          </select>
+          <select id="w-days" aria-label="Runs per week">
+            <option value="3">3/wk</option>
+            <option value="4">4/wk</option>
+            <option value="5" selected>5/wk</option>
+            <option value="6">6/wk</option>
+            <option value="7">7/wk</option>
+          </select>
+        </div>
+      </label>
+      <div class="field">
+        <span>Block Length: <strong id="w-weeks-val" class="mono">4 wks</strong></span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="w-weeks" type="range" min="1" max="16" value="4" />
+          <button id="w-generate-btn" class="btn btn-primary btn-sm">Generate</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- DRAGGABLE WORKOUT TEMPLATES -->
+    <section class="template-shelf" aria-label="Workout templates">
+      <span class="shelf-label">Drag onto calendar:</span>
+      <div id="w-template-shelf" style="display:flex;gap:8px;"></div>
+    </section>
+
+    <!-- SPLIT WORKSPACE: FULL CALENDAR + VISUAL STEP BUILDER -->
+    <section class="workouts-layout">
+      <!-- LEFT: MONTH / WEEK CALENDAR -->
+      <div class="panel-card">
+        <div class="cal-toolbar">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <h2 id="w-cal-title">Month</h2>
+            <button id="w-cal-prev" class="icon-btn" aria-label="Previous">‹</button>
+            <button id="w-cal-today" class="btn btn-ghost btn-sm">Today</button>
+            <button id="w-cal-next" class="icon-btn" aria-label="Next">›</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="w-cal-summary" class="mono muted" style="font-size:12px;"></span>
+            <div class="segmented" role="group" aria-label="Calendar view">
+              <button id="w-mode-month" class="seg-btn active">Month</button>
+              <button id="w-mode-week" class="seg-btn">Week</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cal-weekdays" aria-hidden="true">
+          <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+        </div>
+        <div id="w-cal-grid" class="cal-grid"></div>
+      </div>
+
+      <!-- RIGHT: STRUCTURED STEP-BY-STEP WORKOUT BUILDER -->
+      <aside class="panel-card" aria-label="Structured workout builder">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div>
+            <h2 id="b-heading">Workout Builder</h2>
+            <span id="b-duration-badge" class="mono muted" style="font-size:12px;">Select or add a workout</span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button id="b-new-btn" class="btn btn-secondary btn-xs">+ New</button>
+            <button id="b-delete-btn" class="btn btn-danger btn-xs hidden">Remove</button>
+          </div>
+        </div>
+
+        <div id="b-timeline" class="step-timeline" aria-label="Workout intensity profile"></div>
+
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:8px;">
+          <label class="field">
+            <span>Workout Title</span>
+            <input id="b-name" type="text" placeholder="e.g. Threshold Cruise 4x6m" />
+          </label>
+          <label class="field">
+            <span>Date</span>
+            <input id="b-date" type="date" />
+          </label>
+        </div>
+
+        <div style="display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px;">
+          <label class="field">
+            <span>Sport</span>
+            <select id="b-sport">
+              <option value="running">Running</option>
+              <option value="cycling">Cycling</option>
+              <option value="swimming">Swimming</option>
+              <option value="cardio">Cross-Train</option>
+              <option value="strength">Strength</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Coaching Notes</span>
+            <input id="b-desc" type="text" placeholder="Fueling, effort cues, cadence…" />
+          </label>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12px;font-weight:600;color:var(--muted);">STRUCTURED STEPS</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="b-add-step" class="btn btn-secondary btn-xs">+ Step</button>
+            <button id="b-add-repeat" class="btn btn-secondary btn-xs">+ Repeat Block</button>
+          </div>
+        </div>
+
+        <div id="b-steps-list" class="steps-editor"></div>
+
+        <div class="builder-actions">
+          <button id="b-save-btn" class="btn btn-primary btn-sm" style="flex:1;">Save to Calendar</button>
+          <button id="b-copy-json" class="btn btn-secondary btn-sm">Copy JSON</button>
+          <button id="b-copy-prompt" class="btn btn-secondary btn-sm">Copy MCP Prompt</button>
+        </div>
+
+        <details>
+          <summary class="muted" style="cursor:pointer;font-size:12px;">Inspect Garmin Workout JSON</summary>
+          <pre id="b-json-out" class="json-preview mono" style="margin-top:8px;"></pre>
+        </details>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>Sync this live with your real Garmin account via <code class="mono">open-garmin-coach app</code></span>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="learn.html">Learn &amp; Philosophies</a>
+        <a href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -232,7 +232,105 @@
     }
   }
 
+  const LOCAL_TEMPLATES = [
+    {
+      kind: "easy",
+      name: "Easy Aerobic + Strides",
+      description: "Conversational run finished with 4x20s smooth strides.",
+      type: "running",
+      steps: [
+        { stepName: "Easy Aerobic", stepDescription: "Conversational", endConditionType: "time", stepDuration: 2400, stepType: "interval", target: { type: "pace", value: [5.35, 5.75], unit: "min_per_km" } },
+        {
+          stepName: "4x Strides",
+          stepType: "repeat",
+          numberOfIterations: 4,
+          steps: [
+            { stepName: "Stride", stepDescription: "Smooth turnover", endConditionType: "time", stepDuration: 20, stepType: "interval", target: { type: "no target", value: null, unit: null } },
+            { stepName: "Walk/Jog", stepDescription: "Full recovery", endConditionType: "time", stepDuration: 40, stepType: "recovery", target: { type: "no target", value: null, unit: null } },
+          ],
+        },
+      ],
+    },
+    {
+      kind: "quality",
+      name: "Threshold Cruise 4x6m",
+      description: "Controlled threshold reps with 60s float jogs.",
+      type: "running",
+      steps: [
+        { stepName: "Warm-up", stepDescription: "Easy jog", endConditionType: "time", stepDuration: 600, stepType: "warmup", target: { type: "pace", value: [5.4, 5.8], unit: "min_per_km" } },
+        {
+          stepName: "4x6m Threshold",
+          stepType: "repeat",
+          numberOfIterations: 4,
+          steps: [
+            { stepName: "Threshold Rep", stepDescription: "Comfortably hard", endConditionType: "time", stepDuration: 360, stepType: "interval", target: { type: "pace", value: [4.35, 4.5], unit: "min_per_km" } },
+            { stepName: "Jog Float", stepDescription: "60s easy", endConditionType: "time", stepDuration: 60, stepType: "recovery", target: { type: "no target", value: null, unit: null } },
+          ],
+        },
+        { stepName: "Cool-down", stepDescription: "Easy jog", endConditionType: "time", stepDuration: 600, stepType: "cooldown", target: { type: "pace", value: [5.5, 5.9], unit: "min_per_km" } },
+      ],
+    },
+    {
+      kind: "quality",
+      name: "VO2max 5x3m Intervals",
+      description: "5K effort intervals with 2m easy jog recoveries.",
+      type: "running",
+      steps: [
+        { stepName: "Warm-up", stepDescription: "Easy jog", endConditionType: "time", stepDuration: 600, stepType: "warmup", target: { type: "pace", value: [5.4, 5.8], unit: "min_per_km" } },
+        {
+          stepName: "5x3m VO2max",
+          stepType: "repeat",
+          numberOfIterations: 5,
+          steps: [
+            { stepName: "Interval Rep", stepDescription: "Strong steady drive", endConditionType: "time", stepDuration: 180, stepType: "interval", target: { type: "pace", value: [4.1, 4.3], unit: "min_per_km" } },
+            { stepName: "Jog Recovery", stepDescription: "Drop HR smoothly", endConditionType: "time", stepDuration: 120, stepType: "recovery", target: { type: "no target", value: null, unit: null } },
+          ],
+        },
+        { stepName: "Cool-down", stepDescription: "Easy jog", endConditionType: "time", stepDuration: 480, stepType: "cooldown", target: { type: "pace", value: [5.5, 5.9], unit: "min_per_km" } },
+      ],
+    },
+    {
+      kind: "long",
+      name: "Progressive Long Run (95m)",
+      description: "75m relaxed aerobic base + 20m steady marathon rhythm.",
+      type: "running",
+      steps: [
+        { stepName: "Aerobic Base", stepDescription: "Conversational", endConditionType: "time", stepDuration: 4500, stepType: "interval", target: { type: "pace", value: [5.35, 5.75], unit: "min_per_km" } },
+        { stepName: "Steady Finish", stepDescription: "Marathon rhythm", endConditionType: "time", stepDuration: 1200, stepType: "interval", target: { type: "pace", value: [4.7, 4.9], unit: "min_per_km" } },
+      ],
+    },
+    {
+      kind: "easy",
+      name: "Recovery Shakeout (30m)",
+      description: "Gentle flush run to promote recovery.",
+      type: "running",
+      steps: [
+        { stepName: "Recovery Jog", stepDescription: "Strictly conversational", endConditionType: "time", stepDuration: 1800, stepType: "interval", target: { type: "no target", value: null, unit: null } },
+      ],
+    },
+  ];
+
+  function renderLocalTemplateShelf() {
+    const shelf = $("local-template-shelf");
+    if (!shelf) return;
+    shelf.innerHTML = LOCAL_TEMPLATES.map(
+      (t, idx) => `<div class="tpl-pill" draggable="true" data-ltpl="${idx}">
+        <i class="dot dot-${t.kind}"></i>${esc(t.name)}
+      </div>`
+    ).join("");
+    shelf.querySelectorAll(".tpl-pill").forEach((pill) => {
+      pill.addEventListener("dragstart", (e) => {
+        state.dragPayload = { kind: "template", template: LOCAL_TEMPLATES[Number(pill.dataset.ltpl)] };
+        e.dataTransfer.effectAllowed = "copy";
+      });
+      pill.addEventListener("click", () => {
+        openStructuredWorkoutDrawer({ mode: "add", defaultDate: isoDate(new Date()), initialWorkout: LOCAL_TEMPLATES[Number(pill.dataset.ltpl)] });
+      });
+    });
+  }
+
   function renderCalendar() {
+    renderLocalTemplateShelf();
     const grid = $("calendar-grid");
     const todayIso = isoDate(new Date());
     const y = state.cursor.getFullYear();
@@ -241,6 +339,18 @@
     const byDate = {};
     for (const it of state.calItems) {
       (byDate[it.date] ||= []).push(it);
+    }
+
+    // Index life overlays from saved preferences (races, travel, recurring commitments)
+    const raceByDate = {};
+    for (const r of state.prefs?.races || []) (raceByDate[r.date] ||= []).push(r);
+
+    const travelForDate = (iso) =>
+      (state.prefs?.travel_ranges || []).find((t) => iso >= t.start && iso <= (t.end || t.start));
+
+    const commByDow = {};
+    for (const c of state.prefs?.commitments || []) {
+      for (const d of c.days || []) (commByDow[d] ||= []).push(c);
     }
 
     let dates = [];
@@ -266,12 +376,31 @@
     const units = state.prefs?.units || "km";
     const factor = units === "mi" ? 0.621371 : 1;
 
+    // Visible range summary
+    const visSet = new Set(dates.map(isoDate));
+    const visItems = state.calItems.filter((it) => visSet.has(it.date));
+    const schedCount = visItems.filter((it) => it.kind === "workout").length;
+    const doneKm = visItems.filter((it) => it.kind === "activity").reduce((a, b) => a + (b.distanceKm || 0), 0);
+    if ($("cal-summary")) {
+      $("cal-summary").textContent = `${schedCount} scheduled · ${(doneKm * factor).toFixed(1)} ${units} logged`;
+    }
+
     grid.innerHTML = dates
       .map((d) => {
         const iso = isoDate(d);
+        const dowKey = DAYS[(d.getDay() + 6) % 7];
         const other = state.calMode === "month" && d.getMonth() !== m ? " other-month" : "";
         const isToday = iso === todayIso ? " today" : "";
         const wkClass = state.calMode === "week" ? " week-mode" : "";
+        const travel = travelForDate(iso);
+        const travelCls = travel ? " is-travel" : "";
+
+        const lifeTags = [
+          ...(raceByDate[iso] || []).map((r) => `<div class="cal-life-tag race-tag">🏁 [${esc(r.priority)}] ${esc(r.name)}</div>`),
+          ...(travel ? [`<div class="cal-life-tag">✈ ${esc(travel.label)}</div>`] : []),
+          ...(commByDow[dowKey] || []).slice(0, 1).map((c) => `<div class="cal-life-tag">${esc(c.label)}</div>`),
+        ].join("");
+
         const dayItems = byDate[iso] || [];
         const chips = dayItems
           .map((it) => {
@@ -294,11 +423,12 @@
           })
           .join("");
 
-        return `<div class="cal-cell${other}${isToday}${wkClass}" data-date="${iso}">
+        return `<div class="cal-cell${other}${isToday}${wkClass}${travelCls}" data-date="${iso}">
           <div class="cal-cell-head">
             <span class="cal-day-num mono">${d.getDate()}</span>
             <button class="cal-add-mini" data-add-date="${iso}" title="Add run on ${iso}">+</button>
           </div>
+          ${lifeTags}
           ${chips}
         </div>`;
       })
@@ -308,6 +438,7 @@
     grid.querySelectorAll(".cal-chip[draggable='true']").forEach((chip) => {
       chip.addEventListener("dragstart", (e) => {
         state.dragPayload = {
+          kind: "move",
           scheduleId: chip.dataset.sid,
           workoutId: chip.dataset.wid,
           fromDate: chip.dataset.date,
@@ -333,7 +464,20 @@
         const drag = state.dragPayload;
         state.dragPayload = null;
         const toDate = cell.dataset.date;
-        if (!drag || !toDate || drag.fromDate === toDate) return;
+        if (!drag || !toDate) return;
+        if (drag.kind === "template") {
+          const { kind: _k, ...clean } = JSON.parse(JSON.stringify(drag.template));
+          setSyncStatus("Scheduling…", "syncing");
+          try {
+            await api("/api/schedule", { method: "POST", body: { date: toDate, workout: clean } });
+            await loadCalendar();
+            toast(`Scheduled ${clean.name} on ${toDate} ✓`);
+          } catch (err) {
+            toast(err.message);
+          }
+          return;
+        }
+        if (drag.fromDate === toDate) return;
         await moveWorkout(drag.scheduleId, drag.workoutId, toDate);
       });
     });
@@ -361,7 +505,7 @@
     }
   }
 
-  /* ---- Workout Detail / Edit / Add Drawer ---- */
+  /* ---- Full Structured Step-by-Step Workout Builder Drawer ---- */
   function openDrawer(title, html) {
     $("drawer-title").textContent = title;
     $("drawer-body").innerHTML = html;
@@ -372,6 +516,290 @@
   function closeDrawer() {
     $("drawer-backdrop").classList.add("hidden");
     $("workout-drawer").classList.add("hidden");
+  }
+
+  function normalizeGarminSteps(detail, fallbackDurMin, fallbackName) {
+    if (Array.isArray(detail?.steps) && detail.steps.length) {
+      return JSON.parse(JSON.stringify(detail.steps));
+    }
+    const rawSteps = detail?.workoutSegments?.[0]?.workoutSteps;
+    if (Array.isArray(rawSteps) && rawSteps.length) {
+      const convert = (s) => {
+        if (s.type === "RepeatGroupDTO" || s.stepType?.stepTypeKey === "repeat") {
+          return {
+            stepName: s.description || "Repeat",
+            stepType: "repeat",
+            numberOfIterations: s.numberOfIterations || 3,
+            steps: (s.workoutSteps || []).map(convert),
+          };
+        }
+        const stKey = s.stepType?.stepTypeKey || "interval";
+        const isDist = s.endCondition?.conditionTypeKey === "distance";
+        return {
+          stepName: s.description || stKey,
+          stepDescription: s.description || "",
+          endConditionType: isDist ? "distance" : "time",
+          ...(isDist
+            ? { stepDistance: Math.max(0.1, Number(s.endConditionValue || 1000) / 1000), distanceUnit: "km" }
+            : { stepDuration: Math.max(15, Number(s.endConditionValue || 600)) }),
+          stepType: stKey,
+          target: { type: "no target", value: null, unit: null },
+        };
+      };
+      return rawSteps.map(convert);
+    }
+    return [
+      {
+        stepName: fallbackName || "Main Set",
+        stepDescription: "Steady aerobic run",
+        endConditionType: "time",
+        stepDuration: Math.max(10, fallbackDurMin || 40) * 60,
+        stepType: "interval",
+        target: { type: "no target", value: null, unit: null },
+      },
+    ];
+  }
+
+  function openStructuredWorkoutDrawer({ mode, scheduleId = null, workoutId = null, defaultDate, initialWorkout }) {
+    const draft = {
+      date: defaultDate || isoDate(new Date()),
+      workout: JSON.parse(JSON.stringify(initialWorkout)),
+    };
+    delete draft.workout.kind;
+
+    const renderBody = () => {
+      const w = draft.workout;
+      const timelineSegs = [];
+      for (const s of w.steps || []) {
+        if (s.stepType === "repeat" && Array.isArray(s.steps)) {
+          const n = Math.min(10, Math.max(1, Number(s.numberOfIterations) || 1));
+          for (let i = 0; i < n; i++) {
+            for (const sub of s.steps) {
+              timelineSegs.push({ type: sub.stepType || "interval", weight: Math.max(15, Number(sub.stepDuration) || 90) });
+            }
+          }
+        } else {
+          timelineSegs.push({ type: s.stepType || "easy", weight: Math.max(30, Number(s.stepDuration) || 300) });
+        }
+      }
+      const timelineHtml = timelineSegs
+        .map((g) => `<div class="timeline-seg ${esc(g.type)}" style="flex:${g.weight} 1 0;"></div>`)
+        .join("");
+
+      const renderStep = (step, idx, pidx = null) => {
+        const attr = pidx === null ? `data-idx="${idx}"` : `data-pidx="${pidx}" data-idx="${idx}"`;
+        if (step.stepType === "repeat") {
+          const nested = (step.steps || []).map((sub, si) => renderStep(sub, si, idx)).join("");
+          return `<div class="step-item repeat-box">
+            <div class="step-row-top">
+              <strong style="font-size:12px;">Repeat Block</strong>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <label style="font-size:11px;color:var(--muted);">Reps
+                  <input type="number" min="1" max="30" value="${step.numberOfIterations || 4}" class="ls-reps" ${attr} style="width:52px;padding:3px 5px;font-size:12px;" />
+                </label>
+                <button type="button" class="btn btn-ghost btn-sm ls-rm" ${attr}>✕</button>
+              </div>
+            </div>
+            <div class="step-nested">${nested}</div>
+          </div>`;
+        }
+        const isDist = step.endConditionType === "distance";
+        const val = isDist ? step.stepDistance || 1 : Math.round(((step.stepDuration || 300) / 60) * 10) / 10;
+        const tType = step.target?.type || "no target";
+        const tVal = Array.isArray(step.target?.value) ? `${step.target.value[0]}-${step.target.value[1]}` : step.target?.value ?? "";
+        return `<div class="step-item">
+          <div class="step-row-top">
+            <select class="ls-type" ${attr} style="width:auto;padding:4px 6px;font-size:12px;">
+              ${["warmup", "interval", "recovery", "rest", "cooldown"]
+                .map((t) => `<option value="${t}"${t === step.stepType ? " selected" : ""}>${t}</option>`)
+                .join("")}
+            </select>
+            <input type="text" class="ls-name" ${attr} value="${esc(step.stepName || "")}" placeholder="Step name" style="flex:1;padding:4px 7px;font-size:12px;" />
+            <button type="button" class="btn btn-ghost btn-sm ls-rm" ${attr}>✕</button>
+          </div>
+          <div class="step-grid">
+            <label class="field">
+              <span>Amount</span>
+              <input type="number" step="0.1" min="0.1" class="ls-val" ${attr} value="${val}" style="padding:4px 6px;font-size:12px;" />
+            </label>
+            <label class="field">
+              <span>Unit</span>
+              <select class="ls-unit" ${attr} style="padding:4px 5px;font-size:12px;">
+                <option value="min"${!isDist ? " selected" : ""}>min</option>
+                <option value="km"${isDist && step.distanceUnit === "km" ? " selected" : ""}>km</option>
+                <option value="m"${isDist && step.distanceUnit === "m" ? " selected" : ""}>m</option>
+                <option value="mile"${isDist && step.distanceUnit === "mile" ? " selected" : ""}>mi</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Target</span>
+              <div style="display:flex;gap:3px;">
+                <select class="ls-ttype" ${attr} style="padding:4px 3px;font-size:11px;">
+                  <option value="no target"${tType === "no target" ? " selected" : ""}>None</option>
+                  <option value="pace"${tType === "pace" ? " selected" : ""}>Pace</option>
+                  <option value="heart rate"${tType === "heart rate" ? " selected" : ""}>HR</option>
+                </select>
+                ${tType !== "no target" ? `<input type="text" class="ls-tval" ${attr} value="${esc(tVal)}" placeholder="${tType === "pace" ? "4.4-4.6" : "140-155"}" style="padding:4px 5px;font-size:11px;" />` : ""}
+              </div>
+            </label>
+          </div>
+        </div>`;
+      };
+
+      openDrawer(
+        mode === "edit" ? w.name || "Edit Workout" : "Build Workout",
+        `<div class="stack-md">
+          <div class="step-timeline">${timelineHtml}</div>
+          <div class="form-grid-2">
+            <label class="field">
+              <span>Date</span>
+              <input id="sb-date" type="date" value="${esc(draft.date)}" />
+            </label>
+            <label class="field">
+              <span>Sport</span>
+              <select id="sb-sport">
+                ${["running", "cycling", "swimming", "cardio", "strength"]
+                  .map((sp) => `<option value="${sp}"${sp === (w.type || "running") ? " selected" : ""}>${sp}</option>`)
+                  .join("")}
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>Workout Name</span>
+            <input id="sb-name" type="text" value="${esc(w.name || "")}" />
+          </label>
+          <label class="field">
+            <span>Coach Notes</span>
+            <textarea id="sb-desc" rows="2">${esc(w.description || "")}</textarea>
+          </label>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span style="font-size:12px;font-weight:600;color:var(--muted);">STEPS (${(w.steps || []).length})</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" id="sb-add-step" class="btn btn-secondary btn-sm">+ Step</button>
+              <button type="button" id="sb-add-repeat" class="btn btn-secondary btn-sm">+ Repeat</button>
+            </div>
+          </div>
+          <div id="sb-steps" class="steps-editor">${(w.steps || []).map((s, i) => renderStep(s, i)).join("")}</div>
+          <div class="modal-actions">
+            <button id="drawer-save-btn" class="btn btn-primary" style="flex:1">${mode === "edit" ? "Save to Garmin" : "Schedule on Garmin"}</button>
+            ${mode === "edit" ? `<button id="drawer-del-btn" class="btn btn-danger">Remove</button>` : ""}
+          </div>
+        </div>`
+      );
+
+      const ref = (el) => {
+        const i = Number(el.dataset.idx);
+        return el.dataset.pidx !== undefined ? w.steps[Number(el.dataset.pidx)].steps[i] : w.steps[i];
+      };
+
+      $("sb-date").addEventListener("change", (e) => (draft.date = e.target.value));
+      $("sb-sport").addEventListener("change", (e) => (w.type = e.target.value));
+      $("sb-name").addEventListener("input", (e) => (w.name = e.target.value));
+      $("sb-desc").addEventListener("input", (e) => (w.description = e.target.value));
+
+      $("sb-add-step").addEventListener("click", () => {
+        w.steps.push({ stepName: "Run Segment", stepDescription: "", endConditionType: "time", stepDuration: 600, stepType: "interval", target: { type: "no target", value: null, unit: null } });
+        renderBody();
+      });
+      $("sb-add-repeat").addEventListener("click", () => {
+        w.steps.push({
+          stepName: "4x Intervals",
+          stepType: "repeat",
+          numberOfIterations: 4,
+          steps: [
+            { stepName: "Work Rep", stepDescription: "Strong effort", endConditionType: "time", stepDuration: 240, stepType: "interval", target: { type: "pace", value: [4.35, 4.55], unit: "min_per_km" } },
+            { stepName: "Recovery Jog", stepDescription: "Easy float", endConditionType: "time", stepDuration: 90, stepType: "recovery", target: { type: "no target", value: null, unit: null } },
+          ],
+        });
+        renderBody();
+      });
+
+      const stepsBox = $("sb-steps");
+      stepsBox.querySelectorAll(".ls-type").forEach((el) => el.addEventListener("change", () => { ref(el).stepType = el.value; renderBody(); }));
+      stepsBox.querySelectorAll(".ls-name").forEach((el) => el.addEventListener("input", () => { ref(el).stepName = el.value; }));
+      stepsBox.querySelectorAll(".ls-reps").forEach((el) => el.addEventListener("change", () => { ref(el).numberOfIterations = Math.max(1, parseInt(el.value, 10) || 1); renderBody(); }));
+      stepsBox.querySelectorAll(".ls-val, .ls-unit").forEach((el) =>
+        el.addEventListener("change", () => {
+          const box = el.closest(".step-item");
+          const s = ref(el);
+          const v = Math.max(0.1, parseFloat(box.querySelector(".ls-val").value) || 1);
+          const u = box.querySelector(".ls-unit").value;
+          if (u === "min") {
+            s.endConditionType = "time";
+            s.stepDuration = Math.round(v * 60);
+            delete s.stepDistance;
+            delete s.distanceUnit;
+          } else {
+            s.endConditionType = "distance";
+            s.stepDistance = v;
+            s.distanceUnit = u;
+            delete s.stepDuration;
+          }
+          renderBody();
+        })
+      );
+      stepsBox.querySelectorAll(".ls-ttype").forEach((el) =>
+        el.addEventListener("change", () => {
+          const s = ref(el);
+          if (el.value === "no target") s.target = { type: "no target", value: null, unit: null };
+          else if (el.value === "pace") s.target = { type: "pace", value: [4.5, 4.8], unit: "min_per_km" };
+          else s.target = { type: "heart rate", value: [140, 155], unit: "bpm" };
+          renderBody();
+        })
+      );
+      stepsBox.querySelectorAll(".ls-tval").forEach((el) =>
+        el.addEventListener("change", () => {
+          const s = ref(el);
+          const parts = el.value.split("-").map((x) => parseFloat(x.trim())).filter(Number.isFinite);
+          if (parts.length >= 2) s.target.value = [parts[0], parts[1]];
+          else if (parts.length === 1) s.target.value = parts[0];
+        })
+      );
+      stepsBox.querySelectorAll(".ls-rm").forEach((el) =>
+        el.addEventListener("click", () => {
+          const i = Number(el.dataset.idx);
+          if (el.dataset.pidx !== undefined) w.steps[Number(el.dataset.pidx)].steps.splice(i, 1);
+          else w.steps.splice(i, 1);
+          renderBody();
+        })
+      );
+
+      $("drawer-save-btn").addEventListener("click", async () => {
+        if (!w.steps.length) return toast("Add at least one step");
+        setSyncStatus("Saving…", "syncing");
+        try {
+          if (mode === "edit") {
+            await api(`/api/workout/${encodeURIComponent(workoutId)}`, { method: "PUT", body: { workout: w } });
+            if (draft.date && draft.date !== defaultDate) {
+              await api("/api/move", { method: "POST", body: { scheduleId, workoutId, to_date: draft.date } });
+            }
+          } else {
+            await api("/api/schedule", { method: "POST", body: { date: draft.date, workout: w } });
+          }
+          closeDrawer();
+          await loadCalendar();
+          toast("Saved to Garmin ✓");
+        } catch (err) {
+          toast(err.message);
+        }
+      });
+
+      if ($("drawer-del-btn")) {
+        $("drawer-del-btn").addEventListener("click", async () => {
+          setSyncStatus("Removing…", "syncing");
+          try {
+            await api(`/api/schedule/${encodeURIComponent(scheduleId)}`, { method: "DELETE" });
+            closeDrawer();
+            await loadCalendar();
+            toast("Removed from calendar ✓");
+          } catch (err) {
+            toast(err.message);
+          }
+        });
+      }
+    };
+
+    renderBody();
   }
 
   async function openWorkoutDrawer(scheduleId, workoutId, iso) {
@@ -387,178 +815,41 @@
     const name = detail?.name || detail?.workoutName || item?.title || "Scheduled Run";
     const desc = detail?.description || item?.description || "";
     const durMin = Math.max(15, Math.round((item?.durationSecs || 2700) / 60));
-    const steps = detail?.steps || detail?.workoutSegments?.[0]?.workoutSteps || [];
-
-    const stepsHtml = steps.length
-      ? steps
-          .map((s) => {
-            const label = s.stepName || s.stepType?.stepTypeKey || s.stepType || "Step";
-            const dVal = s.stepDuration
-              ? formatMin(s.stepDuration)
-              : s.endConditionValue
-                ? formatMin(s.endConditionValue)
-                : s.numberOfIterations
-                  ? `${s.numberOfIterations}× repeat`
-                  : "";
-            return `<div class="step-row"><span>${esc(label)}</span><span class="mono muted">${esc(dVal)}</span></div>`;
-          })
-          .join("")
-      : `<p class="muted">Single continuous effort.</p>`;
-
-    openDrawer(
+    const workout = {
       name,
-      `<div class="stack-md">
-        <div class="field">
-          <span>Scheduled Date</span>
-          <input id="edit-date" type="date" value="${esc(iso)}" />
-        </div>
-        <div class="field">
-          <span>Title</span>
-          <input id="edit-name" type="text" value="${esc(name)}" />
-        </div>
-        <div class="field">
-          <span>Coach Notes</span>
-          <textarea id="edit-desc" rows="2">${esc(desc)}</textarea>
-        </div>
-        <div class="field">
-          <span>Duration (min, used if simplifying workout)</span>
-          <input id="edit-mins" type="number" min="10" max="360" value="${durMin}" />
-        </div>
-        <div class="field">
-          <span>Structure</span>
-          <div class="stack-md">${stepsHtml}</div>
-        </div>
-        <div class="modal-actions">
-          <button id="drawer-save-btn" class="btn btn-primary" style="flex:1">Save to Garmin</button>
-          <button id="drawer-del-btn" class="btn btn-danger">Remove</button>
-        </div>
-      </div>`
-    );
-
-    $("drawer-save-btn").addEventListener("click", async () => {
-      const newDate = $("edit-date").value;
-      const newName = $("edit-name").value.trim() || name;
-      const newDesc = $("edit-desc").value.trim();
-      const newMins = Math.max(10, parseInt($("edit-mins").value, 10) || durMin);
-
-      setSyncStatus("Saving…", "syncing");
-      try {
-        const updatedWorkout = {
-          name: newName,
-          description: newDesc,
-          type: detail?.type || "running",
-          steps:
-            Array.isArray(detail?.steps) && detail.steps.length && newMins === durMin
-              ? detail.steps
-              : [
-                  {
-                    stepName: newName,
-                    stepDescription: newDesc || "Structured run",
-                    endConditionType: "time",
-                    stepDuration: newMins * 60,
-                    stepType: "interval",
-                    target: { type: "no target", value: null, unit: null },
-                  },
-                ],
-        };
-        await api(`/api/workout/${encodeURIComponent(workoutId)}`, {
-          method: "PUT",
-          body: { workout: updatedWorkout },
-        });
-        if (newDate && newDate !== iso) {
-          await api("/api/move", {
-            method: "POST",
-            body: { scheduleId, workoutId, to_date: newDate },
-          });
-        }
-        closeDrawer();
-        await loadCalendar();
-        toast("Saved to Garmin ✓");
-      } catch (err) {
-        toast(err.message);
-      }
-    });
-
-    $("drawer-del-btn").addEventListener("click", async () => {
-      setSyncStatus("Removing…", "syncing");
-      try {
-        await api(`/api/schedule/${encodeURIComponent(scheduleId)}`, { method: "DELETE" });
-        closeDrawer();
-        await loadCalendar();
-        toast("Removed from calendar ✓");
-      } catch (err) {
-        toast(err.message);
-      }
+      description: desc,
+      type: detail?.type || "running",
+      steps: normalizeGarminSteps(detail, durMin, name),
+    };
+    openStructuredWorkoutDrawer({
+      mode: "edit",
+      scheduleId,
+      workoutId,
+      defaultDate: iso,
+      initialWorkout: workout,
     });
   }
 
   function openAddWorkoutDrawer(defaultDate) {
-    const iso = defaultDate || isoDate(new Date());
-    openDrawer(
-      "Add Run",
-      `<form id="add-run-form" class="stack-md">
-        <label class="field">
-          <span>Date</span>
-          <input id="add-date" type="date" required value="${esc(iso)}" />
-        </label>
-        <label class="field">
-          <span>Workout Name</span>
-          <input id="add-name" type="text" required placeholder="e.g. Easy Aerobic Run" value="Easy Aerobic Run" />
-        </label>
-        <div class="form-grid-2">
-          <label class="field">
-            <span>Duration (minutes)</span>
-            <input id="add-mins" type="number" min="10" max="360" required value="${state.prefs?.easy_run?.typical_minutes || 45}" />
-          </label>
-          <label class="field">
-            <span>Sport</span>
-            <select id="add-sport">
-              <option value="running">Running</option>
-              <option value="cycling">Cycling</option>
-              <option value="swimming">Swimming</option>
-              <option value="cardio">Cross-Train</option>
-              <option value="strength">Strength</option>
-            </select>
-          </label>
-        </div>
-        <label class="field">
-          <span>Notes</span>
-          <textarea id="add-desc" rows="2" placeholder="Conversational effort, keep cadence light"></textarea>
-        </label>
-        <button type="submit" class="btn btn-primary btn-full">Schedule on Garmin</button>
-      </form>`
-    );
-
-    $("add-run-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const mins = Math.max(10, parseInt($("add-mins").value, 10) || 45);
-      const workout = {
-        name: $("add-name").value.trim() || "Run",
-        description: $("add-desc").value.trim(),
-        type: $("add-sport").value,
+    const mins = state.prefs?.easy_run?.typical_minutes || 45;
+    openStructuredWorkoutDrawer({
+      mode: "add",
+      defaultDate: defaultDate || isoDate(new Date()),
+      initialWorkout: {
+        name: "Easy Aerobic Run",
+        description: "Conversational aerobic run",
+        type: "running",
         steps: [
           {
-            stepName: $("add-name").value.trim() || "Main Set",
-            stepDescription: $("add-desc").value.trim() || "Steady effort",
+            stepName: "Easy Aerobic",
+            stepDescription: "Conversational effort",
             endConditionType: "time",
             stepDuration: mins * 60,
             stepType: "interval",
             target: { type: "no target", value: null, unit: null },
           },
         ],
-      };
-      setSyncStatus("Saving…", "syncing");
-      try {
-        await api("/api/schedule", {
-          method: "POST",
-          body: { date: $("add-date").value, workout },
-        });
-        closeDrawer();
-        await loadCalendar();
-        toast("Scheduled on Garmin ✓");
-      } catch (err) {
-        toast(err.message);
-      }
+      },
     });
   }
 
