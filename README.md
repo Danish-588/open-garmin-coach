@@ -1,243 +1,154 @@
-# Garmin Workouts MCP Server
+# open-garmin-coach
 
-[![CI/CD Pipeline](https://github.com/st3v/garmin-workouts-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/st3v/garmin-workouts-mcp/actions/workflows/ci.yml)
+[![CI/CD Pipeline](https://github.com/Danish-588/open-garmin-coach/actions/workflows/ci.yml/badge.svg)](https://github.com/Danish-588/open-garmin-coach/actions/workflows/ci.yml)
+[![Python 3.10–3.13](https://img.shields.io/badge/python-3.10%20--%203.13-3776ab.svg)](https://www.python.org/)
+[![FastMCP 4.x](https://img.shields.io/badge/FastMCP-4.x-0d9488.svg)](https://github.com/jlowin/fastmcp)
+[![License: MIT](https://img.shields.io/badge/License-MIT-eb5e28.svg)](LICENSE)
 
-An MCP server that allows you to create, list, and manage Garmin Connect workouts using natural language descriptions through MCP-compatible clients.
+**Turn natural-language running plans and training philosophies into structured Garmin watch workouts via MCP.**
 
-## Features
+> **Try it live:** **[Interactive Philosophy Explorer & MCP Prompt Builder →](https://danish-588.github.io/open-garmin-coach/)**
+> Compare 7 running philosophies, calculate training pace zones, preview color-coded workout weeks, and copy ready-to-run MCP prompts or Garmin JSON.
+>
+> *(Community fork of [`st3v/garmin-workouts-mcp`](https://github.com/st3v/garmin-workouts-mcp). Repository URL reflects the planned rename to `Danish-588/open-garmin-coach`.)*
 
-- **Create workouts**: Generate structured Garmin workouts from natural language descriptions using AI
-- **List workouts**: View all your existing workouts on Garmin Connect
-- **Get workout details**: Retrieve detailed information about specific workouts
-- **Schedule workouts**: Schedule workouts on specific dates in Garmin Connect
-- **Delete workouts**: Remove workouts from Garmin Connect
-- **Activity management**: List, view, and get weather data for completed activities
-- **Calendar integration**: View calendar data with workouts and activities
-- **MCP Integration**: Works with any MCP-compatible client (Claude Desktop, etc.)
-
-## Setup
-
-1. Install and run using uvx:
-```bash
-uvx garmin-workouts-mcp
+```mermaid
+flowchart LR
+    A["Natural Language / Plan"] --> B["AI Coach (Antigravity / Claude)"]
+    B -->|MCP Tools| C["open-garmin-coach"]
+    C -->|garth API| D["Garmin Connect Calendar"]
+    D -->|Auto Sync| E["Garmin Watch"]
 ```
 
-2. Configure in your MCP client (e.g., Claude Desktop):
+## Quickstart
 
-Add to your MCP client configuration:
+### 1. Install (Clean Venv)
+
+```bash
+git clone https://github.com/Danish-588/open-garmin-coach.git
+cd open-garmin-coach
+python -m venv .venv && source .venv/bin/activate
+pip install -e .
+```
+
+*(Exposes `open-garmin-coach`, with `garmin-workouts-mcp` kept as a backwards-compatible CLI alias.)*
+
+### 2. Authenticate (No Plaintext Passwords in Chat)
+
+| Environment | Command | How It Works |
+| :--- | :--- | :--- |
+| **Local terminal (recommended)** | `open-garmin-coach login` | Prompts email, reads password silently via `getpass`, handles MFA, saves tokens to `~/.garth` (or `GARTH_HOME`). |
+| **Cloud / headless** | `open-garmin-coach login --export-token` | Prints a serialized `GARTH_TOKEN` string. Store it in a secret/env var (never git); the server loads it via `garth.client.loads` without writing `~/.garth`. |
+| **Legacy env vars** | `GARMIN_EMAIL` + `GARMIN_PASSWORD` | Fallback if neither `GARTH_TOKEN` nor `~/.garth` is present. |
+
+### 3. Connect Your MCP Client
+
+Add `open-garmin-coach` to Antigravity, Claude Desktop, or any MCP client:
+
 ```json
 {
   "mcpServers": {
-    "garmin-workouts": {
-      "command": "uvx",
-      "args": ["garmin-workouts-mcp"],
-      "env": { # See Authentication section for details
-        "GARMIN_EMAIL": "your_email@example.com",
-        "GARMIN_PASSWORD": "your_password"
-      }
+    "open-garmin-coach": {
+      "command": "open-garmin-coach"
     }
   }
 }
 ```
 
-## Authentication
+For cloud/headless clients, pass `"env": { "GARTH_TOKEN": "<secret>" }` (never commit tokens to git).
 
-The Garmin Workouts MCP Server authenticates with Garmin Connect using `garth` [[https://github.com/matin/garth](https://github.com/matin/garth)]. There are two primary ways to provide your Garmin credentials:
+## Example: Prompt → Structured JSON → Garmin Watch
 
-### 1. Using Environment Variables
+<details>
+<summary><strong>1. Single Structured Workout (Daniels Threshold Cruise Intervals)</strong></summary>
 
-You can set your Garmin Connect email and password as environment variables before starting the MCP server.
+**Prompt:** *"Upload a 4×6 min threshold cruise session at 4:40–4:50/km with 60s jogs and fueling notes."*
 
-- `GARMIN_EMAIL`: Your Garmin Connect email address.
-- `GARMIN_PASSWORD`: Your Garmin Connect password.
+**MCP Tool Call (`upload_workout`):** see [`examples/daniels_threshold.json`](examples/daniels_threshold.json)
 
-Example:
-```bash
-export GARMIN_EMAIL="your_email@example.com"
-export GARMIN_PASSWORD="your_password"
-uvx garmin-workouts-mcp
+```json
+{
+  "name": "Daniels — Threshold Cruise Intervals",
+  "description": "4x6 min at Threshold (T) pace with 60s jogs. Controlled comfortably hard effort.",
+  "type": "running",
+  "steps": [
+    {
+      "stepName": "Warm-up",
+      "stepDescription": "Easy aerobic jog + light drills",
+      "endConditionType": "time",
+      "stepDuration": 720,
+      "stepType": "warmup",
+      "target": { "type": "pace", "value": [5.5, 5.9], "unit": "min_per_km" }
+    },
+    {
+      "stepName": "4x Threshold Cruise",
+      "stepType": "repeat",
+      "numberOfIterations": 4,
+      "steps": [
+        {
+          "stepName": "Threshold Cruise",
+          "stepDescription": "Smooth T-pace rhythm",
+          "endConditionType": "time",
+          "stepDuration": 360,
+          "stepType": "interval",
+          "target": { "type": "pace", "value": [4.67, 4.83], "unit": "min_per_km" }
+        },
+        {
+          "stepName": "Jog Recovery",
+          "stepDescription": "Relaxed 60s float",
+          "endConditionType": "time",
+          "stepDuration": 60,
+          "stepType": "recovery",
+          "target": { "type": "no target", "value": null, "unit": null }
+        }
+      ]
+    },
+    {
+      "stepName": "Cool-down",
+      "stepDescription": "Easy cooldown jog",
+      "endConditionType": "time",
+      "stepDuration": 600,
+      "stepType": "cooldown",
+      "target": { "type": "pace", "value": [5.5, 5.9], "unit": "min_per_km" }
+    }
+  ]
+}
 ```
 
-### 2. Interactive Login CLI (Recommended)
+</details>
 
-You can log in once from your terminal using the built-in `login` subcommand. It prompts for your email, reads your password silently via `getpass`, supports Garmin MFA prompts, and saves session tokens to `GARTH_HOME` (default `~/.garth`) so you never need to store credentials in environment variables or MCP client configs:
+<details>
+<summary><strong>2. Bulk Upload &amp; Schedule a Full Training Week</strong></summary>
 
-```bash
-garmin-workouts-mcp login
-# Or specify a custom token directory:
-garmin-workouts-mcp login --garth-home ~/.garth
-```
+Call `bulk_upload_and_schedule_workouts` with [`examples/bulk_week_schedule.json`](examples/bulk_week_schedule.json) to validate locally first, pace Garmin API requests (`delay_seconds=1.0`), and get a per-item report of every `workoutId`, `workoutScheduleId`, and any partial failures.
 
-The MCP server will automatically resume from the saved tokens in `GARTH_HOME` (or `~/.garth`).
+</details>
 
-### 3. Cloud / Headless Authentication with `GARTH_TOKEN`
+## MCP Tools
 
-For cloud or headless environments where `~/.garth` is not persisted across sessions, export a serialized session token once from your terminal:
+| Tool | Purpose |
+| :--- | :--- |
+| `bulk_upload_and_schedule_workouts` | Upload & schedule a batch of workouts with rate-limit pacing and partial-failure reporting |
+| `upload_workout` | Upload a structured workout (supports top-level `description`, repeats, pace/HR/power/cadence/speed targets) |
+| `schedule_workout` | Schedule a workout on a specific `YYYY-MM-DD` calendar date |
+| `list_workouts` / `get_workout` / `delete_workout` | Inspect and manage saved Garmin Connect workouts |
+| `get_calendar` | View monthly or weekly Garmin Connect calendar workouts & activities |
+| `list_activities` / `get_activity` / `get_activity_weather` | Inspect completed activities and activity weather |
+| `generate_workout_data_prompt` | Generate an LLM prompt matching the `upload_workout` JSON schema |
 
-```bash
-garmin-workouts-mcp login --export-token
-```
+## Roadmap Highlights
 
-Store the printed token string in a secret manager or environment variable named `GARTH_TOKEN` (**never commit it to git**). When `GARTH_TOKEN` is set, the server restores the session directly in memory via `garth.client.loads` without writing to `~/.garth` or requiring `GARMIN_EMAIL`/`GARMIN_PASSWORD`.
+- **Shipped:** FastMCP 4.x compatibility, `garth==0.6.3` pin, workout-level `description`, interactive `login` CLI + MFA, `GARTH_TOKEN` cloud auth, bulk upload-and-schedule tool, interactive GitHub Pages app.
+- **Next:** Long-term `garth` replacement, `update_workout` / `unschedule_workout` tools, built-in VDOT/HR zone helper, Streamable HTTP remote mode.
 
-## Usage
+See the full interactive roadmap and vote or propose ideas on the **[Interactive Web App](https://danish-588.github.io/open-garmin-coach/#roadmap)** or in **[GitHub Issues](https://github.com/Danish-588/open-garmin-coach/issues)**.
 
-This server provides the following MCP tools that can be used through any MCP-compatible client:
+## Disclaimer & Auth Note
 
-### Generate Workout Data Prompt
+- This is an **unofficial** open-source integration and is not affiliated with or endorsed by Garmin Ltd.
+- Authentication currently pins `garth==0.6.3` (avoiding `garth` 0.8.0 HTTP 429 login failures). Because upstream `garth` is deprecated/unmaintained, a long-term auth replacement is planned before PyPI publication.
 
-Use the `generate_workout_data_prompt` tool to create a prompt for an LLM to generate structured workout data:
+## Credits & License
 
-```
-generate_workout_data_prompt("10 min warmup, 5x(1km at 4:30 pace, 2min recovery), 10 min cooldown")
-```
-
-### Upload Workout
-
-Use the `upload_workout` tool to upload structured workout data (including optional workout-level `description`) to Garmin Connect:
-
-```
-upload_workout(workout_data_json)
-```
-
-### Bulk Upload and Schedule Workouts
-
-Use the `bulk_upload_and_schedule_workouts` tool to upload and optionally schedule a batch of workouts in one call, with built-in request pacing (`delay_seconds`, default `1.0`) and per-item partial-failure reporting:
-
-```
-bulk_upload_and_schedule_workouts(
-  items=[
-    {"workout": workout_data_1, "date": "2026-05-01"},
-    {"workout": workout_data_2, "date": "2026-05-03"}
-  ],
-  delay_seconds=1.0
-)
-```
-
-### Schedule Workout
-
-Use the `schedule_workout` tool to schedule a workout on a specific date:
-
-```
-schedule_workout("workout_id_here", "2024-01-15")
-```
-
-### Delete Workout
-
-Use the `delete_workout` tool to remove a workout from Garmin Connect:
-
-```
-delete_workout("workout_id_here")
-```
-
-### List Workouts
-
-```
-list_workouts()
-```
-
-### Get Workout Details
-
-```
-get_workout("workout_id_here")
-```
-
-### List Activities
-
-Use the `list_activities` tool to view completed activities (runs, rides, swims, etc.) from Garmin Connect:
-
-```
-list_activities()
-```
-
-Optional parameters:
-- `limit`: Number of activities to return (default: 20)
-- `start`: Starting position for pagination (default: 0)
-- `activityType`: Filter by activity type (e.g., "running", "cycling", "swimming")
-- `search`: Search for activities containing specific text
-
-Example with filters:
-```
-list_activities(limit=50, activityType="running", search="Marathon")
-```
-
-### Get Activity Details
-
-Use the `get_activity` tool to retrieve detailed information about a specific activity:
-
-```
-get_activity("activity_id_here")
-```
-
-Returns comprehensive activity data including distance, duration, pace, heart rate, and more.
-
-### Get Activity Weather
-
-Use the `get_activity_weather` tool to get weather conditions during a specific activity:
-
-```
-get_activity_weather("activity_id_here")
-```
-
-Returns weather data including temperature, humidity, wind conditions, and weather descriptions.
-
-### Get Calendar Data
-
-Use the `get_calendar` tool to view calendar data with workouts and activities:
-
-```
-get_calendar(2024, 7)  # Monthly view for July 2024
-get_calendar(2024, 7, 15)  # Weekly view including July 15th
-```
-
-The tool supports various workout types:
-- **Running**: pace targets, distance/time based intervals
-- **Cycling**: power, cadence, speed targets
-- **Swimming**: time/distance based sets
-- **Strength training**: circuit-style workouts
-- **General cardio**: heart rate based training
-
-## Workout Description Examples
-
-### Creating New Workouts
-
-- `"30min easy run at conversational pace"`
-- `"5km tempo run at 4:15 min/km pace"`
-- `"10 min warmup, 3x(20min at 280w, 5min at 150w), 10min cooldown"`
-- `"Swimming: 400m warmup, 8x(50m sprint, 30s rest), 400m cooldown"`
-- `"Strength circuit: 5x(30s pushups, 30s squats, 30s plank, 60s rest)"`
-
-### Querying Activities
-
-- `"Show me my last 10 running activities"`
-- `"Find all cycling activities from last month"`
-- `"What was the weather like during my morning run on July 4th?"`
-- `"Get details for my longest run this year"`
-
-### Supported Activity Types
-
-The `list_activities` tool supports filtering by the following activity types:
-- `running`, `cycling`, `swimming`, `walking`, `hiking`
-- `fitness_equipment`, `multi_sport`, `yoga`, `diving`
-- `auto_racing`, `motorcycling`, `surfing`, `windsurfing`
-- `skiing` variants: `backcountry_skiing_snowboarding_ws`, `cross_country_skiing_ws`, `resort_skiing_snowboarding_ws`, `skate_skiing_ws`
-- `climbing` variants: `bouldering`, `indoor_climbing`
-- `specialized`: `breathwork`, `e_sport`, `safety`
-- `water_sports`: `offshore_grinding`, `onshore_grinding`
-- `other` and `winter_sports` for general categorization
-
-## Environment Variables
-
-- `GARTH_TOKEN`: Serialized Garmin session token exported via `garmin-workouts-mcp login --export-token` (optional; takes precedence over `GARTH_HOME` and email/password)
-- `GARTH_HOME`: Custom location for Garmin credentials (optional, defaults to `~/.garth`)
-- `GARMIN_EMAIL`: Your Garmin Connect email address (optional)
-- `GARMIN_PASSWORD`: Your Garmin Connect password (optional)
-
-
-## Credits
-
-This project incorporates ideas and prompt designs inspired by [openai-garmin-workout](https://github.com/veelenga/openai-garmin-workout), which is licensed under the MIT License.
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+- Community fork of [`st3v/garmin-workouts-mcp`](https://github.com/st3v/garmin-workouts-mcp) (original copyright Stev Witzel), with prompt design inspiration from [`openai-garmin-workout`](https://github.com/veelenga/openai-garmin-workout).
+- Licensed under the **MIT License** — see [LICENSE](LICENSE). Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).

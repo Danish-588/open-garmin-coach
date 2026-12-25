@@ -1,0 +1,39 @@
+name: Bug Report
+description: Report a bug in open-garmin-coach or the interactive web app
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please **never** include Garmin passwords, `GARTH_TOKEN` values, or personal `~/.garth` files in bug reports.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Minimal command, MCP tool call, or sanitized JSON payload to reproduce the issue.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error output (sanitized)
+      render: shell
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Python version, OS, MCP client (e.g., Antigravity, Claude Desktop), and package version.
+      placeholder: "Python 3.13, macOS, Antigravity, open-garmin-coach 0.7.0"
+    validations:
+      required: true

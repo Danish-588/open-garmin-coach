@@ -1,0 +1,40 @@
+name: Propose a Training Philosophy
+description: Suggest a running or endurance methodology for the interactive Explorer & Prompt Builder
+labels: ["training-philosophy", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We welcome original, educational summaries of well-known endurance training methodologies for the interactive explorer (`docs/`). Please **do not** copy copyrighted book schedules verbatim.
+
+  - type: input
+    id: name
+    attributes:
+      label: Philosophy / Methodology Name
+      placeholder: "e.g., Lydiard Base-to-Peak, Galloway Run-Walk-Run, Maffetone MAF 180"
+    validations:
+      required: true
+
+  - type: textarea
+    id: principles
+    attributes:
+      label: Core principles (2–3 crisp points)
+      description: Original educational summary of what defines this training approach.
+    validations:
+      required: true
+
+  - type: input
+    id: intensity
+    attributes:
+      label: Typical intensity distribution (Easy / Tempo-M / Hard %)
+      placeholder: "e.g., 80% Easy / 15% Tempo / 5% Hard"
+    validations:
+      required: true
+
+  - type: textarea
+    id: workouts
+    attributes:
+      label: Signature workout types
+      description: List 2–4 representative structured workouts (steps, target types, recovery).
+    validations:
+      required: true

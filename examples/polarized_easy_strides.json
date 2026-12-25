@@ -1,0 +1,51 @@
+{
+  "name": "80/20 Polarized — Easy Aerobic + Strides",
+  "description": "Strict Zone 2 aerobic base followed by 4 relaxed 20s strides for cadence and economy.",
+  "type": "running",
+  "steps": [
+    {
+      "stepName": "Easy Aerobic Run",
+      "stepDescription": "Strictly conversational effort",
+      "endConditionType": "distance",
+      "stepDistance": 8,
+      "distanceUnit": "km",
+      "stepType": "interval",
+      "target": {
+        "type": "pace",
+        "value": [5.6, 6.0],
+        "unit": "min_per_km"
+      }
+    },
+    {
+      "stepName": "4x Relaxed Strides",
+      "stepType": "repeat",
+      "numberOfIterations": 4,
+      "steps": [
+        {
+          "stepName": "Stride",
+          "stepDescription": "Smooth, fast, relaxed form",
+          "endConditionType": "time",
+          "stepDuration": 20,
+          "stepType": "interval",
+          "target": {
+            "type": "pace",
+            "value": [4.1, 4.35],
+            "unit": "min_per_km"
+          }
+        },
+        {
+          "stepName": "Walk/Jog Recovery",
+          "stepDescription": "Full recovery between strides",
+          "endConditionType": "time",
+          "stepDuration": 40,
+          "stepType": "recovery",
+          "target": {
+            "type": "no target",
+            "value": null,
+            "unit": null
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+name: Feature Request
+description: Suggest a new MCP tool, CLI flag, auth improvement, or roadmap idea
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What workflow is missing or painful today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the MCP tool, CLI command, or UX enhancement you'd like to see.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - MCP Tool (workouts / calendar / activities)
+        - CLI & Authentication
+        - Interactive Web App (docs/)
+        - Documentation / Examples
+        - Other
+    validations:
+      required: true

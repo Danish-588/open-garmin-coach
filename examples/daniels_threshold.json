@@ -1,0 +1,62 @@
+{
+  "name": "Daniels — Threshold Cruise Intervals",
+  "description": "4x6 min at Threshold (T) pace with 60s jog recoveries. Keep effort comfortably hard and controlled.",
+  "type": "running",
+  "steps": [
+    {
+      "stepName": "Warm-up",
+      "stepDescription": "Easy aerobic jog + light drills",
+      "endConditionType": "time",
+      "stepDuration": 720,
+      "stepType": "warmup",
+      "target": {
+        "type": "pace",
+        "value": [5.5, 5.9],
+        "unit": "min_per_km"
+      }
+    },
+    {
+      "stepName": "4x Threshold Cruise",
+      "stepType": "repeat",
+      "numberOfIterations": 4,
+      "steps": [
+        {
+          "stepName": "Threshold Cruise",
+          "stepDescription": "Smooth T-pace rhythm",
+          "endConditionType": "time",
+          "stepDuration": 360,
+          "stepType": "interval",
+          "target": {
+            "type": "pace",
+            "value": [4.67, 4.83],
+            "unit": "min_per_km"
+          }
+        },
+        {
+          "stepName": "Jog Recovery",
+          "stepDescription": "Relaxed 60s float",
+          "endConditionType": "time",
+          "stepDuration": 60,
+          "stepType": "recovery",
+          "target": {
+            "type": "no target",
+            "value": null,
+            "unit": null
+          }
+        }
+      ]
+    },
+    {
+      "stepName": "Cool-down",
+      "stepDescription": "Easy cooldown jog",
+      "endConditionType": "time",
+      "stepDuration": 600,
+      "stepType": "cooldown",
+      "target": {
+        "type": "pace",
+        "value": [5.5, 5.9],
+        "unit": "min_per_km"
+      }
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "items": [
+    {
+      "date": "2026-05-05",
+      "workout": {
+        "name": "Norwegian — 5x6 min Sub-Threshold",
+        "description": "Controlled sub-threshold repeats with 60s easy rest. Finish feeling like you could do one more rep.",
+        "type": "running",
+        "steps": [
+          {
+            "stepName": "Warm-up",
+            "stepDescription": "Relaxed easy jog",
+            "endConditionType": "time",
+            "stepDuration": 720,
+            "stepType": "warmup",
+            "target": {
+              "type": "pace",
+              "value": [5.6, 6.0],
+              "unit": "min_per_km"
+            }
+          },
+          {
+            "stepName": "5x Sub-Threshold",
+            "stepType": "repeat",
+            "numberOfIterations": 5,
+            "steps": [
+              {
+                "stepName": "Sub-Threshold 6m",
+                "stepDescription": "Controlled rhythm just below LT2",
+                "endConditionType": "time",
+                "stepDuration": 360,
+                "stepType": "interval",
+                "target": {
+                  "type": "pace",
+                  "value": [4.75, 4.92],
+                  "unit": "min_per_km"
+                }
+              },
+              {
+                "stepName": "Easy Rest",
+                "stepDescription": "60s relaxed float",
+                "endConditionType": "time",
+                "stepDuration": 60,
+                "stepType": "recovery",
+                "target": {
+                  "type": "no target",
+                  "value": null,
+                  "unit": null
+                }
+              }
+            ]
+          },
+          {
+            "stepName": "Cool-down",
+            "stepDescription": "Easy cooldown",
+            "endConditionType": "time",
+            "stepDuration": 600,
+            "stepType": "cooldown",
+            "target": {
+              "type": "pace",
+              "value": [5.6, 6.0],
+              "unit": "min_per_km"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "date": "2026-05-07",
+      "workout": {
+        "name": "Trail — HR-Guided Uphill Repeats",
+        "description": "6x3 min uphill climbs guided by heart rate rather than flat pace. Jog or hike easily back down.",
+        "type": "running",
+        "steps": [
+          {
+            "stepName": "Trail Warm-up",
+            "stepDescription": "Easy Zone 2 warmup",
+            "endConditionType": "time",
+            "stepDuration": 720,
+            "stepType": "warmup",
+            "target": {
+              "type": "heart rate",
+              "value": [125, 142],
+              "unit": "bpm"
+            }
+          },
+          {
+            "stepName": "6x Uphill Climbs",
+            "stepType": "repeat",
+            "numberOfIterations": 6,
+            "steps": [
+              {
+                "stepName": "Uphill Climb",
+                "stepDescription": "Strong steady climbing effort",
+                "endConditionType": "time",
+                "stepDuration": 180,
+                "stepType": "interval",
+                "target": {
+                  "type": "heart rate",
+                  "value": [158, 172],
+                  "unit": "bpm"
+                }
+              },
+              {
+                "stepName": "Downhill Recovery",
+                "stepDescription": "Easy jog/hike recovery",
+                "endConditionType": "time",
+                "stepDuration": 120,
+                "stepType": "recovery",
+                "target": {
+                  "type": "heart rate",
+                  "value": [120, 140],
+                  "unit": "bpm"
+                }
+              }
+            ]
+          },
+          {
+            "stepName": "Cool-down",
+            "stepDescription": "Easy trail jog",
+            "endConditionType": "time",
+            "stepDuration": 600,
+            "stepType": "cooldown",
+            "target": {
+              "type": "heart rate",
+              "value": [120, 138],
+              "unit": "bpm"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "date": "2026-05-10",
+      "workout": {
+        "name": "Weekend Progressive Long Run",
+        "description": "Practice race fueling: 60g carbs/hr + electrolytes. Finish final 25 min smoothly at marathon pace.",
+        "type": "running",
+        "steps": [
+          {
+            "stepName": "Easy Endurance Base",
+            "stepDescription": "Conversational aerobic rhythm",
+            "endConditionType": "time",
+            "stepDuration": 4500,
+            "stepType": "interval",
+            "target": {
+              "type": "pace",
+              "value": [5.6, 6.0],
+              "unit": "min_per_km"
+            }
+          },
+          {
+            "stepName": "Marathon-Pace Finish",
+            "stepDescription": "Controlled goal marathon rhythm",
+            "endConditionType": "time",
+            "stepDuration": 1500,
+            "stepType": "interval",
+            "target": {
+              "type": "pace",
+              "value": [5.0, 5.15],
+              "unit": "min_per_km"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "delay_seconds": 1.0
+}
