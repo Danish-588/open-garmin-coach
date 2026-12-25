@@ -636,7 +636,6 @@
 
     /* -------- PAGE 2: WORKOUTS & VISUAL STEP BUILDER -------- */
     function initWorkoutsPage() {
-      const STORAGE_KEY = "ogc-docs-workouts-v2";
       const params = new URLSearchParams(window.location.search);
 
       const st = {
@@ -653,23 +652,6 @@
         selectedId: null,
         draft: null,
         drag: null,
-      };
-
-      const loadEntries = () => {
-        try {
-          const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-          if (Array.isArray(raw) && raw.length) return raw;
-        } catch {
-          // ignore
-        }
-        return null;
-      };
-      const persist = () => {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(st.entries));
-        } catch {
-          // ignore
-        }
       };
 
       const generateMultiWeek = () => {
@@ -698,7 +680,6 @@
         st.entries = generated;
         st.selectedId = generated[0]?.id || null;
         if (generated[0]) st.draft = JSON.parse(JSON.stringify(generated[0]));
-        persist();
       };
 
       // Populate controls
@@ -810,7 +791,7 @@
             cell.classList.add("drag-over");
           });
           cell.addEventListener("dragleave", () => cell.classList.remove("drag-over"));
-          cell.addEventListener("drop", (ev) => {
+          cell.addEventListener("drop", async (ev) => {
             ev.preventDefault();
             cell.classList.remove("drag-over");
             const drag = st.drag;
@@ -822,9 +803,15 @@
               if (entry) {
                 entry.date = targetDate;
                 if (st.selectedId === entry.id && st.draft) st.draft.date = targetDate;
-                persist();
                 renderCalendar();
                 renderBuilder();
+                if (window.OGCFirebase?.auth?.currentUser) {
+                  try {
+                    await window.OGCFirebase.saveWorkout(entry);
+                  } catch (err) {
+                    handleAuthUiError(err);
+                  }
+                }
                 showToast(`Moved to ${targetDate}`);
               }
             } else if (drag.type === "template") {
@@ -836,9 +823,15 @@
               st.entries.push(newEntry);
               st.selectedId = newEntry.id;
               st.draft = JSON.parse(JSON.stringify(newEntry));
-              persist();
               renderCalendar();
               renderBuilder();
+              if (window.OGCFirebase?.auth?.currentUser) {
+                try {
+                  await window.OGCFirebase.saveWorkout(newEntry);
+                } catch (err) {
+                  handleAuthUiError(err);
+                }
+              }
               showToast(`Added ${newEntry.workout.name} to ${targetDate}`);
             }
           });
@@ -1263,11 +1256,20 @@
         st.weeks = Number(e.target.value);
         $("w-weeks-val").textContent = `${st.weeks} wk${st.weeks > 1 ? "s" : ""}`;
       });
-      $("w-generate-btn").addEventListener("click", () => {
+      $("w-generate-btn").addEventListener("click", async () => {
         generateMultiWeek();
         renderCalendar();
         renderBuilder();
-        showToast(`Generated ${st.entries.length} workouts across ${st.weeks} weeks`);
+        if (window.OGCFirebase?.auth?.currentUser) {
+          try {
+            await Promise.all(st.entries.map((entry) => window.OGCFirebase.saveWorkout(entry)));
+            showToast(`Saved ${st.entries.length} workouts across ${st.weeks} weeks ✓`);
+          } catch (err) {
+            handleAuthUiError(err);
+          }
+        } else {
+          showToast(`Generated ${st.entries.length} preview workouts across ${st.weeks} weeks`);
+        }
       });
 
       $("w-unit-km").addEventListener("click", () => {
@@ -1343,22 +1345,123 @@
         });
       });
 
-      // Sync to Watch modal
-      const syncModal = $("sync-modal");
-      if (syncModal && $("open-sync-modal")) {
-        $("open-sync-modal").addEventListener("click", () => syncModal.classList.remove("hidden"));
-        $("close-sync-modal").addEventListener("click", () => syncModal.classList.add("hidden"));
-        syncModal.addEventListener("click", (e) => {
-          if (e.target === syncModal) syncModal.classList.add("hidden");
+      // Preferences Modal (Firestore backed)
+      const prefsModal = $("prefs-modal");
+      if (prefsModal && $("open-prefs-modal")) {
+        $("open-prefs-modal").addEventListener("click", () => prefsModal.classList.remove("hidden"));
+        $("close-prefs-modal").addEventListener("click", () => prefsModal.classList.add("hidden"));
+        prefsModal.addEventListener("click", (e) => {
+          if (e.target === prefsModal) prefsModal.classList.add("hidden");
         });
-        document.addEventListener("keydown", (e) => {
-          if (e.key === "Escape") syncModal.classList.add("hidden");
-        });
-        $("copy-sync-cmd").addEventListener("click", async () => {
-          await navigator.clipboard.writeText($("sync-cmd").textContent.trim());
-          showToast("Copied sync command ✓");
+        if (window.location.hash === "#preferences") prefsModal.classList.remove("hidden");
+        $("save-prefs-modal-btn").addEventListener("click", async () => {
+          const prefsPayload = {
+            units: st.unit,
+            philosophy: st.phil,
+            distance: st.dist,
+            goalTime: st.time,
+            runsPerWeek: st.days,
+            longRunDay: st.longDay,
+            longRunMaxMin: Number($("p-long-max")?.value) || 120,
+            easyCapMin: Number($("p-easy-cap")?.value) || 45,
+            easyHrCap: Number($("p-easy-hr")?.value) || 0,
+            commitments: ($("p-commitments")?.value || "").trim() ? [{ label: $("p-commitments").value.trim() }] : [],
+            races: ($("p-race-date")?.value || "") ? [{ date: $("p-race-date").value, priority: "A", distance: st.dist }] : [],
+          };
+          try {
+            if (window.OGCFirebase) {
+              await window.OGCFirebase.savePreferences(prefsPayload);
+            }
+            prefsModal.classList.add("hidden");
+            showToast("Preferences saved to your account ✓");
+          } catch (err) {
+            handleAuthUiError(err);
+          }
         });
       }
+
+      // In-App AI Coach Drawer (/api/coach with Firebase ID token)
+      const coachDrawer = $("coach-drawer");
+      const coachMsgs = [{ role: "assistant", content: "Ask me to add a workout, build a taper week, or adjust your schedule. Paste a free Gemini, Claude, or OpenAI key above." }];
+      const renderCoachMsgs = () => {
+        const box = $("coach-messages");
+        if (!box) return;
+        box.innerHTML = coachMsgs
+          .map((m, idx) => {
+            const addBtn =
+              Array.isArray(m.add) && m.add.length && !m.applied
+                ? `<div style="margin-top:8px;"><button class="btn btn-primary btn-xs" data-apply-coach="${idx}">Add ${m.add.length} workout${m.add.length > 1 ? "s" : ""} to Calendar</button></div>`
+                : m.applied
+                  ? `<div class="muted" style="font-size:11px;margin-top:6px;">✓ Added to your calendar</div>`
+                  : "";
+            return `<div class="c-msg ${m.role}">${esc(m.content)}${addBtn}</div>`;
+          })
+          .join("");
+        box.scrollTop = box.scrollHeight;
+        box.querySelectorAll("[data-apply-coach]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const msg = coachMsgs[Number(btn.dataset.applyCoach)];
+            try {
+              for (const item of msg.add || []) {
+                const entry = { id: `w-${Date.now()}-${Math.floor(Math.random() * 999)}`, date: item.date, workout: item.workout };
+                if (window.OGCFirebase) await window.OGCFirebase.saveWorkout(entry);
+                else st.entries.push(entry);
+              }
+              msg.applied = true;
+              renderCoachMsgs();
+              renderCalendar();
+              showToast("Saved coach workouts to your calendar ✓");
+            } catch (err) {
+              handleAuthUiError(err);
+            }
+          });
+        });
+      };
+
+      if (coachDrawer && $("open-coach-drawer")) {
+        $("open-coach-drawer").addEventListener("click", () => {
+          coachDrawer.classList.remove("hidden");
+          renderCoachMsgs();
+        });
+        $("close-coach-drawer").addEventListener("click", () => coachDrawer.classList.add("hidden"));
+        $("coach-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const text = $("coach-input").value.trim();
+          if (!text) return;
+          coachMsgs.push({ role: "user", content: text });
+          $("coach-input").value = "";
+          renderCoachMsgs();
+          try {
+            const token = window.OGCFirebase ? await window.OGCFirebase.getIdToken() : null;
+            if (!token) return;
+            const resp = await fetch("/api/coach", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+              body: JSON.stringify({
+                provider: $("c-provider").value,
+                apiKey: $("c-apikey").value.trim(),
+                messages: coachMsgs.map((m) => ({ role: m.role, content: m.content })),
+                preferences: { units: st.unit, philosophy: st.phil, distance: st.dist, goalTime: st.time, runsPerWeek: st.days, longRunDay: st.longDay },
+              }),
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.error || "Coach request failed");
+            coachMsgs.push({ role: "assistant", content: data.reply, add: data.add || [] });
+            renderCoachMsgs();
+          } catch (err) {
+            handleAuthUiError(err);
+            coachMsgs.push({ role: "assistant", content: err.message || "Could not reach coach right now." });
+            renderCoachMsgs();
+          }
+        });
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (prefsModal) prefsModal.classList.add("hidden");
+          if (coachDrawer) coachDrawer.classList.add("hidden");
+        }
+      });
 
       $("b-name").addEventListener("input", (e) => {
         st.draft.workout.name = e.target.value;
@@ -1374,30 +1477,43 @@
         $("b-json-out").textContent = JSON.stringify(cleanWorkoutForExport(st.draft.workout), null, 2);
       });
 
-      $("b-save-btn").addEventListener("click", () => {
+      $("b-save-btn").addEventListener("click", async () => {
         if (!st.draft.workout.steps.length) return showToast("Add at least one step");
-        const idx = st.entries.findIndex((e) => e.id === st.selectedId);
-        if (idx >= 0) {
-          st.entries[idx] = JSON.parse(JSON.stringify(st.draft));
-        } else {
+        try {
           const copy = JSON.parse(JSON.stringify(st.draft));
-          st.entries.push(copy);
-          st.selectedId = copy.id;
+          if (window.OGCFirebase) {
+            const savedId = await window.OGCFirebase.saveWorkout(copy);
+            if (!savedId) return;
+            copy.id = savedId;
+            st.selectedId = savedId;
+          }
+          const idx = st.entries.findIndex((e) => e.id === copy.id);
+          if (idx >= 0) st.entries[idx] = copy;
+          else st.entries.push(copy);
+          renderCalendar();
+          renderBuilder();
+          showToast("Saved to your calendar ✓");
+        } catch (err) {
+          handleAuthUiError(err);
         }
-        persist();
-        renderCalendar();
-        renderBuilder();
-        showToast("Saved to calendar ✓");
       });
 
-      $("b-delete-btn").addEventListener("click", () => {
-        st.entries = st.entries.filter((e) => e.id !== st.selectedId);
-        st.selectedId = st.entries[0]?.id || null;
-        st.draft = st.entries[0] ? JSON.parse(JSON.stringify(st.entries[0])) : null;
-        persist();
-        renderCalendar();
-        renderBuilder();
-        showToast("Removed from calendar");
+      $("b-delete-btn").addEventListener("click", async () => {
+        const targetId = st.selectedId;
+        if (!targetId) return;
+        try {
+          if (window.OGCFirebase) {
+            await window.OGCFirebase.deleteWorkout(targetId);
+          }
+          st.entries = st.entries.filter((e) => e.id !== targetId);
+          st.selectedId = st.entries[0]?.id || null;
+          st.draft = st.entries[0] ? JSON.parse(JSON.stringify(st.entries[0])) : null;
+          renderCalendar();
+          renderBuilder();
+          showToast("Removed from calendar");
+        } catch (err) {
+          handleAuthUiError(err);
+        }
       });
 
       $("b-copy-json").addEventListener("click", async () => {
@@ -1431,18 +1547,112 @@
         showToast("Downloaded .ics calendar ✓");
       });
 
-      // Init state
-      const existing = loadEntries();
-      if (existing && !params.get("phil")) {
-        st.entries = existing;
-        st.selectedId = existing[0].id;
-        st.draft = JSON.parse(JSON.stringify(existing[0]));
-      } else {
-        generateMultiWeek();
-      }
+      // Init preview state (for visitors before sign in; replaced by Firestore data once signed in)
+      generateMultiWeek();
       renderTemplates();
       renderCalendar();
       renderBuilder();
+
+      // Subscribe to live Firestore workouts & preferences when signed in
+      const attachCloud = () => {
+        if (!window.OGCFirebase) return;
+        window.OGCFirebase.subscribeUserData({
+          onAuth: (user) => updateAuthButton(user),
+          onWorkouts: (items) => {
+            if (items.length > 0) {
+              st.entries = items;
+              if (!st.entries.some((e) => e.id === st.selectedId)) {
+                st.selectedId = items[0].id;
+                st.draft = JSON.parse(JSON.stringify(items[0]));
+              }
+              renderCalendar();
+              renderBuilder();
+            }
+          },
+          onPreferences: (p) => {
+            if (!p) return;
+            st.unit = p.units || st.unit;
+            st.phil = p.philosophy || st.phil;
+            st.dist = p.distance || st.dist;
+            st.time = p.goalTime || st.time;
+            st.days = p.runsPerWeek || st.days;
+            st.longDay = p.longRunDay ?? st.longDay;
+            if ($("w-phil")) $("w-phil").value = st.phil;
+            if ($("w-dist")) $("w-dist").value = st.dist;
+            if ($("w-time")) $("w-time").value = st.time;
+            if ($("w-days")) $("w-days").value = String(st.days);
+            if ($("w-long-day")) $("w-long-day").value = String(st.longDay);
+            if ($("p-long-max")) $("p-long-max").value = String(p.longRunMaxMin || 120);
+            if ($("p-easy-cap")) $("p-easy-cap").value = String(p.easyCapMin || 45);
+            if ($("p-easy-hr")) $("p-easy-hr").value = String(p.easyHrCap || 0);
+            if ($("p-commitments") && p.commitments?.[0]?.label) $("p-commitments").value = p.commitments[0].label;
+            if ($("p-race-date") && p.races?.[0]?.date) $("p-race-date").value = p.races[0].date;
+            renderTemplates();
+            renderBuilder();
+          },
+        });
+      };
+      if (window.OGCFirebase) attachCloud();
+      else setTimeout(attachCloud, 350);
+    }
+
+    function updateAuthButton(user) {
+      const btn = $("auth-btn");
+      if (!btn) return;
+      if (user) {
+        const first = (user.displayName || user.email || "Signed in").split(" ")[0];
+        btn.textContent = `${first} · Sign out`;
+        btn.classList.remove("btn-primary");
+        btn.classList.add("btn-secondary");
+        btn.dataset.signedIn = "1";
+      } else {
+        btn.textContent = "Sign in with Google";
+        btn.classList.add("btn-primary");
+        btn.classList.remove("btn-secondary");
+        btn.dataset.signedIn = "0";
+      }
+    }
+
+    function handleAuthUiError(err) {
+      if (!err) return;
+      const banner = $("auth-fallback-banner");
+      if (banner && err.standaloneUrl) {
+        banner.innerHTML = `<span>Sign in popup was blocked in this frame.</span>
+          <a href="${esc(err.standaloneUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs">Open in Browser to Sign In</a>`;
+        banner.classList.remove("hidden");
+      } else {
+        showToast(err.message || "Action could not complete");
+      }
+    }
+
+    function initGlobalAuth() {
+      const btn = $("auth-btn");
+      if (!btn) return;
+      btn.addEventListener("click", async () => {
+        if (!window.OGCFirebase) return;
+        try {
+          if (btn.dataset.signedIn === "1") {
+            await window.OGCFirebase.signOutUser();
+            showToast("Signed out");
+          } else {
+            await window.OGCFirebase.signInWithGoogle();
+            showToast("Signed in with Google ✓");
+          }
+        } catch (err) {
+          handleAuthUiError(err);
+        }
+      });
+
+      const attachAuthOnly = () => {
+        if (!window.OGCFirebase || document.body.dataset.page === "workouts") return;
+        window.OGCFirebase.subscribeUserData({
+          onAuth: (user) => updateAuthButton(user),
+          onWorkouts: () => {},
+          onPreferences: () => {},
+        });
+      };
+      if (window.OGCFirebase) attachAuthOnly();
+      else setTimeout(attachAuthOnly, 350);
     }
 
     /* -------- PAGE 3: LEARN & CALCULATORS -------- */
@@ -1534,11 +1744,11 @@
         if (totalMin >= 75) {
           const cues = [];
           for (let m = 35; m <= totalMin - 20; m += 35) {
-            cues.push(`<span class="info-pill mono">${m} min · 1 gel (25–30g carbs) + water</span>`);
+            cues.push(`<span class="info-pill mono">${m} min · 1 gel (25 to 30g carbs) + water</span>`);
           }
           $("l-fueling").innerHTML = `<span style="font-size:12px;font-weight:600;color:var(--muted);">FUELING CUES</span><div class="pill-row" style="margin-top:0;">${cues.join("")}</div>`;
         } else {
-          $("l-fueling").innerHTML = `<p class="muted" style="font-size:13px;">Under 75 min — hydrate beforehand; gels are optional.</p>`;
+          $("l-fueling").innerHTML = `<p class="muted" style="font-size:13px;">Under 75 min: hydrate beforehand; gels are optional.</p>`;
         }
       };
 
@@ -1571,6 +1781,7 @@
 
     const boot = () => {
       initTheme();
+      initGlobalAuth();
       const page = document.body.dataset.page || "home";
       if (page === "home") initHomePage();
       else if (page === "workouts") initWorkoutsPage();

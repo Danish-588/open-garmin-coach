@@ -1,0 +1,128 @@
+{
+  "entities": {
+    "ScheduledWorkout": {
+      "title": "Scheduled Workout",
+      "description": "A structured Garmin compatible workout scheduled on a specific calendar date owned by a signed in athlete.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the athlete who owns this workout.",
+          "maxLength": 128
+        },
+        "date": {
+          "type": "string",
+          "description": "Scheduled calendar date in YYYY-MM-DD format.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Short workout title.",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "description": "Coaching notes and fueling cues.",
+          "maxLength": 1000
+        },
+        "type": {
+          "type": "string",
+          "description": "Sport type key (running, cycling, swimming, cardio, strength).",
+          "maxLength": 32
+        },
+        "kind": {
+          "type": "string",
+          "description": "Visual category (easy, quality, long, race).",
+          "maxLength": 24
+        },
+        "stepsJson": {
+          "type": "string",
+          "description": "JSON serialized array of structured Garmin workout steps and repeat blocks.",
+          "maxLength": 20000
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Epoch milliseconds of last update."
+        }
+      },
+      "required": ["ownerId", "date", "name", "type", "stepsJson", "updatedAt"]
+    },
+    "AthletePreferences": {
+      "title": "Athlete Preferences",
+      "description": "Per athlete training preferences including long run day, easy caps, commitments, travel dates, and A/B/C races.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128
+        },
+        "units": {
+          "type": "string",
+          "description": "Preferred distance units (km or mi).",
+          "maxLength": 8
+        },
+        "philosophy": {
+          "type": "string",
+          "description": "Selected running coaching philosophy ID.",
+          "maxLength": 32
+        },
+        "distance": {
+          "type": "string",
+          "description": "Target race distance key.",
+          "maxLength": 16
+        },
+        "goalTime": {
+          "type": "string",
+          "description": "Target race finish time.",
+          "maxLength": 16
+        },
+        "runsPerWeek": {
+          "type": "number",
+          "description": "Target weekly running sessions (1 to 7)."
+        },
+        "longRunDay": {
+          "type": "number",
+          "description": "Preferred weekday index for long run (0=Mon to 6=Sun)."
+        },
+        "longRunMaxMin": {
+          "type": "number",
+          "description": "Maximum long run duration in minutes."
+        },
+        "easyCapMin": {
+          "type": "number",
+          "description": "Typical easy run duration in minutes."
+        },
+        "easyHrCap": {
+          "type": "number",
+          "description": "Optional easy run heart rate ceiling in bpm (0 if unset)."
+        },
+        "commitmentsJson": {
+          "type": "string",
+          "description": "JSON serialized array of recurring commitments and blocked dates.",
+          "maxLength": 8000
+        },
+        "racesJson": {
+          "type": "string",
+          "description": "JSON serialized array of A/B/C priority races.",
+          "maxLength": 8000
+        },
+        "updatedAt": {
+          "type": "number",
+          "description": "Epoch milliseconds of last update."
+        }
+      },
+      "required": ["ownerId", "units", "philosophy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/workouts/{workoutId}": {
+      "schema": "ScheduledWorkout",
+      "description": "Private per athlete structured workouts on the training calendar."
+    },
+    "/preferences/{userId}": {
+      "schema": "AthletePreferences",
+      "description": "Private per athlete training schedule and preference settings."
+    }
+  }
+}

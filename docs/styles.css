@@ -267,9 +267,21 @@ input[type="range"]::-moz-range-thumb {
 }
 .watch-layer.active { opacity: 1; transform: scale(1); pointer-events: auto; }
 .watch-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-[data-theme="light"] .watch-img {
+.watch-dark { display: none; }
+[data-theme="light"] .watch-light {
+  display: block;
   filter: brightness(1.09) contrast(1.08);
   mix-blend-mode: multiply;
+}
+[data-theme="dark"] .watch-light { display: none; }
+[data-theme="dark"] .watch-dark {
+  display: block;
+  filter: contrast(1.04);
+}
+[data-theme="dark"] .watch-stage-seamless {
+  -webkit-mask-image: radial-gradient(ellipse 46% 64% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.45) 78%, transparent 94%);
+  mask-image: radial-gradient(ellipse 46% 64% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.45) 78%, transparent 94%);
+  filter: drop-shadow(0 28px 54px rgba(0, 0, 0, 0.7));
 }
 .watch-canvas {
   position: absolute; top: 50%; left: 50%;
@@ -277,6 +289,23 @@ input[type="range"]::-moz-range-thumb {
   transform: translate(-50%, -50.6%);
   border-radius: 50%; pointer-events: none;
 }
+
+.auth-banner {
+  margin: 0 auto 14px; max-width: 1220px; padding: 10px 16px;
+  border-radius: 14px; background: var(--amber-soft); border: 1px solid var(--amber);
+  font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.coach-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 96vw); z-index: 75;
+  background: var(--surface-solid); border-left: 1px solid var(--border);
+  box-shadow: var(--shadow); display: flex; flex-direction: column;
+}
+.coach-messages {
+  flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+}
+.c-msg { padding: 10px 13px; border-radius: 14px; font-size: 13.5px; max-width: 92%; }
+.c-msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+.c-msg.assistant { align-self: flex-start; background: var(--surface-2); color: var(--ink); }
 
 /* Floating Glass Telemetry Callouts around Watch */
 .float-pill {

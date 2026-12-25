@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -21,20 +21,23 @@
         <a class="nav-link" href="index.html">Home</a>
         <a class="nav-link active" href="workouts.html">Workouts</a>
         <a class="nav-link" href="learn.html">Learn</a>
-        <a class="nav-link" href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener">GitHub</a>
       </nav>
       <div class="nav-actions">
+        <button id="open-prefs-modal" class="btn btn-secondary btn-sm">Preferences</button>
+        <button id="open-coach-drawer" class="btn btn-secondary btn-sm">Ask Coach</button>
         <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">◐</button>
-        <button id="open-sync-modal" class="btn btn-primary btn-sm">Sync to Watch</button>
+        <button id="auth-btn" class="btn btn-primary btn-sm">Sign in with Google</button>
       </div>
     </div>
   </header>
+
+  <div id="auth-fallback-banner" class="auth-banner hidden" role="alert"></div>
 
   <main class="container">
     <section class="page-head">
       <div>
         <h1>Workout Studio &amp; Calendar</h1>
-        <p class="muted">Drag sessions onto any day, sculpt structured workouts with one click zone presets, and export directly to your watch.</p>
+        <p class="muted">Drag sessions onto any day, sculpt structured workouts with one click zone presets, and save straight to your account.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <div class="segmented" role="group" aria-label="Units">
@@ -195,38 +198,75 @@
     </section>
   </main>
 
-  <!-- SYNC TO WATCH MODAL -->
-  <div id="sync-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+  <!-- ATHLETE PREFERENCES MODAL -->
+  <div id="prefs-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="prefs-modal-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="sync-modal-title">Sync to Your Garmin Watch</h2>
-        <button id="close-sync-modal" class="icon-btn" aria-label="Close">✕</button>
+        <h2 id="prefs-modal-title">Training Preferences</h2>
+        <button id="close-prefs-modal" class="icon-btn" aria-label="Close">✕</button>
       </div>
-      <p class="muted">
-        Garmin Connect does not allow direct browser sign in, so live two way watch sync runs privately on your computer with one zero install command.
-      </p>
-      <div class="code-box">
-        <pre id="sync-cmd" class="mono">uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach app</pre>
-        <button id="copy-sync-cmd" class="btn btn-secondary btn-sm">Copy</button>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
+        <label class="field">
+          <span>Max Long Run (min)</span>
+          <input id="p-long-max" type="number" min="45" max="240" value="120" />
+        </label>
+        <label class="field">
+          <span>Typical Easy Run (min)</span>
+          <input id="p-easy-cap" type="number" min="20" max="150" value="45" />
+        </label>
+        <label class="field">
+          <span>Easy HR Ceiling (bpm, 0 = off)</span>
+          <input id="p-easy-hr" type="number" min="0" max="200" value="0" />
+        </label>
+        <label class="field">
+          <span>Next A Race Date (optional)</span>
+          <input id="p-race-date" type="date" />
+        </label>
       </div>
-      <p class="muted" style="font-size:13px;">
-        Or export your plan right here as an <code class="mono">.ics</code> calendar or Garmin JSON file using the buttons in the Workout Studio.
-      </p>
+      <label class="field">
+        <span>Recurring Commitments (e.g. Gym Mon/Fri)</span>
+        <input id="p-commitments" type="text" placeholder="Gym Mon & Fri, Travel May 10 to 14" />
+      </label>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button id="save-prefs-modal-btn" class="btn btn-primary btn-sm">Save Preferences</button>
+      </div>
     </div>
   </div>
 
+  <!-- IN APP AI COACH DRAWER -->
+  <aside id="coach-drawer" class="coach-drawer hidden" aria-label="Ask your coach">
+    <div class="modal-head" style="padding:16px 18px;border-bottom:1px solid var(--border);">
+      <h2>Ask Your Coach</h2>
+      <button id="close-coach-drawer" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px;">
+      <select id="c-provider" aria-label="AI Provider">
+        <option value="gemini">Gemini</option>
+        <option value="anthropic">Claude</option>
+        <option value="openai">OpenAI</option>
+      </select>
+      <input id="c-apikey" type="password" placeholder="Paste API key (kept in session only)" />
+    </div>
+    <div id="coach-messages" class="coach-messages"></div>
+    <form id="coach-form" style="padding:12px;border-top:1px solid var(--border);display:flex;gap:8px;">
+      <input id="coach-input" type="text" placeholder="e.g. Add a 45m easy run tomorrow…" autocomplete="off" />
+      <button type="submit" class="btn btn-primary btn-sm">Send</button>
+    </form>
+  </aside>
+
   <footer class="footer">
     <div class="footer-inner">
-      <span>Open Garmin Coach · Community fork of <a href="https://github.com/st3v/garmin-workouts-mcp" target="_blank" rel="noopener">st3v/garmin-workouts-mcp</a> (MIT)</span>
+      <span>Open Garmin Coach · Open source running studio (MIT)</span>
       <div class="footer-links">
         <a href="index.html">Home</a>
-        <a href="learn.html">Learn &amp; Philosophies</a>
-        <a href="https://github.com/Danish-588/open-garmin-coach#security--privacy" target="_blank" rel="noopener">Security &amp; Privacy</a>
+        <a href="learn.html">Learn</a>
+        <a href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="app.js?v=13"></script>
+  <script type="module" src="firebase-client.js?v=14"></script>
+  <script defer src="app.js?v=14"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body data-page="learn">
   <header class="nav">
@@ -21,14 +21,14 @@
         <a class="nav-link" href="index.html">Home</a>
         <a class="nav-link" href="workouts.html">Workouts</a>
         <a class="nav-link active" href="learn.html">Learn</a>
-        <a class="nav-link" href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener">GitHub</a>
       </nav>
       <div class="nav-actions">
         <button id="theme-toggle" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">◐</button>
-        <a href="workouts.html" class="btn btn-primary btn-sm">Open Studio</a>
+        <button id="auth-btn" class="btn btn-primary btn-sm">Sign in with Google</button>
       </div>
     </div>
   </header>
+  <div id="auth-fallback-banner" class="auth-banner hidden" role="alert"></div>
 
   <main class="container">
     <section class="page-head">
@@ -197,6 +197,8 @@
     </div>
   </footer>
 
-  <script src="app.js?v=13"></script>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script type="module" src="firebase-client.js?v=14"></script>
+  <script defer src="app.js?v=14"></script>
 </body>
 </html>

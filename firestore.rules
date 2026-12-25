@@ -1,0 +1,144 @@
+rules_version = '2';
+
+// ============================================================================
+// Open Garmin Coach — Cloud Firestore Security Rules
+// ============================================================================
+//
+// Assumed Data Model (matches firebase-blueprint.json):
+//
+// 1. /workouts/{workoutId}
+//    - ownerId: string (required, immutable, <= 128 chars, equals request.auth.uid)
+//    - date: string (required, YYYY-MM-DD)
+//    - name: string (required, 1..120 chars)
+//    - description: string (optional, <= 1000 chars)
+//    - type: string (required, 1..32 chars; sport type key)
+//    - kind: string (optional, <= 24 chars; visual category)
+//    - stepsJson: string (required, <= 20000 chars; serialized workout steps)
+//    - updatedAt: number (required, > 0; epoch ms)
+//
+// 2. /preferences/{userId}
+//    - ownerId: string (required, immutable, == userId, <= 128 chars)
+//    - units: string (required, 'km' or 'mi')
+//    - philosophy: string (required, 1..32 chars)
+//    - distance: string (optional, <= 16 chars)
+//    - goalTime: string (optional, <= 16 chars)
+//    - runsPerWeek: number (optional, 1..7)
+//    - longRunDay: number (optional, 0..6)
+//    - longRunMaxMin: number (optional, 30..360)
+//    - easyCapMin: number (optional, 15..180)
+//    - easyHrCap: number (optional, 0..220)
+//    - commitmentsJson: string (optional, <= 8000 chars)
+//    - racesJson: string (optional, <= 8000 chars)
+//    - updatedAt: number (required, > 0; epoch ms)
+//
+// Access Matrix:
+//   - Unauthenticated users: NO read or write access to any collection.
+//   - Authenticated users:
+//       * /workouts/{workoutId}: get, list (filtered by ownerId == uid),
+//         create, update (ownerId immutable), delete — own documents only.
+//       * /preferences/{userId}: get, create, update (ownerId immutable),
+//         delete — own document only (userId == uid). list is explicitly denied.
+//   - All other paths: explicitly denied.
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidWorkout(data) {
+      return hasRequiredFields(data, ['ownerId', 'date', 'name', 'type', 'stepsJson', 'updatedAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'date', 'name', 'description', 'type', 'kind', 'stepsJson', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && data.date is string
+        && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && data.type is string
+        && data.type.size() > 0
+        && data.type.size() <= 32
+        && (!('kind' in data) || (data.kind is string && data.kind.size() <= 24))
+        && data.stepsJson is string
+        && data.stepsJson.size() <= 20000
+        && data.updatedAt is number
+        && data.updatedAt > 0;
+    }
+
+    function isValidPreferences(data, userId) {
+      return hasRequiredFields(data, ['ownerId', 'units', 'philosophy', 'updatedAt'])
+        && hasOnlyAllowedFields(data, [
+          'ownerId', 'units', 'philosophy', 'distance', 'goalTime',
+          'runsPerWeek', 'longRunDay', 'longRunMaxMin', 'easyCapMin',
+          'easyHrCap', 'commitmentsJson', 'racesJson', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() > 0
+        && data.ownerId.size() <= 128
+        && data.units is string
+        && data.units in ['km', 'mi']
+        && data.philosophy is string
+        && data.philosophy.size() > 0
+        && data.philosophy.size() <= 32
+        && (!('distance' in data) || (data.distance is string && data.distance.size() <= 16))
+        && (!('goalTime' in data) || (data.goalTime is string && data.goalTime.size() <= 16))
+        && (!('runsPerWeek' in data) || (data.runsPerWeek is number && data.runsPerWeek >= 1 && data.runsPerWeek <= 7))
+        && (!('longRunDay' in data) || (data.longRunDay is number && data.longRunDay >= 0 && data.longRunDay <= 6))
+        && (!('longRunMaxMin' in data) || (data.longRunMaxMin is number && data.longRunMaxMin >= 30 && data.longRunMaxMin <= 360))
+        && (!('easyCapMin' in data) || (data.easyCapMin is number && data.easyCapMin >= 15 && data.easyCapMin <= 180))
+        && (!('easyHrCap' in data) || (data.easyHrCap is number && data.easyHrCap >= 0 && data.easyHrCap <= 220))
+        && (!('commitmentsJson' in data) || (data.commitmentsJson is string && data.commitmentsJson.size() <= 8000))
+        && (!('racesJson' in data) || (data.racesJson is string && data.racesJson.size() <= 8000))
+        && data.updatedAt is number
+        && data.updatedAt > 0;
+    }
+
+    match /workouts/{workoutId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidWorkout(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidWorkout(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /preferences/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidPreferences(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidPreferences(request.resource.data, userId);
+      allow delete: if isOwner(userId);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
