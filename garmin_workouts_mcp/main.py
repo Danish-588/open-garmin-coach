@@ -593,7 +593,7 @@ def login():
             raise ValueError(
                 "Garmin email and password must be provided via environment variables "
                 "(GARMIN_EMAIL, GARMIN_PASSWORD). Or set GARTH_TOKEN, or run "
-                "'garmin-workouts-mcp login' to authenticate interactively."
+                "'open-garmin-coach login' to authenticate interactively."
             )
 
         try:
@@ -607,10 +607,10 @@ def login():
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    """Build the CLI argument parser for garmin-workouts-mcp."""
+    """Build the CLI argument parser for open-garmin-coach."""
     parser = argparse.ArgumentParser(
-        prog="garmin-workouts-mcp",
-        description="Garmin Connect Workouts MCP Server",
+        prog="open-garmin-coach",
+        description="open-garmin-coach — Garmin Connect Workouts MCP Server",
     )
     subparsers = parser.add_subparsers(dest="command")
 

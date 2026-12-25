@@ -48,6 +48,7 @@ class TestMCPIntegration:
     @patch('garmin_workouts_mcp.main.garth.resume')
     @patch('garmin_workouts_mcp.main.garth.save')
     @patch('garmin_workouts_mcp.main.garth.login')
+    @patch.dict('os.environ', {}, clear=True)
     def test_login_integration_success(self, mock_garth_login, mock_save, mock_resume):
         """Test successful login flow when resume works."""
         # Arrange
@@ -64,7 +65,7 @@ class TestMCPIntegration:
     @patch('garmin_workouts_mcp.main.garth.resume')
     @patch('garmin_workouts_mcp.main.garth.save')
     @patch('garmin_workouts_mcp.main.garth.login')
-    @patch.dict('os.environ', {"GARMIN_EMAIL": "test@example.com", "GARMIN_PASSWORD": "password123"})
+    @patch.dict('os.environ', {"GARMIN_EMAIL": "test@example.com", "GARMIN_PASSWORD": "password123"}, clear=True)
     def test_login_integration_new_login(self, mock_garth_login, mock_save, mock_resume):
         """Test login flow when resume fails and new login is required via environment variables."""
         # Arrange
@@ -82,7 +83,7 @@ class TestMCPIntegration:
     @patch('garmin_workouts_mcp.main.garth.resume')
     @patch('garmin_workouts_mcp.main.garth.save')
     @patch('garmin_workouts_mcp.main.garth.login')
-    @patch.dict('os.environ', {"GARMIN_EMAIL": "test@example.com", "GARMIN_PASSWORD": "password123"})
+    @patch.dict('os.environ', {"GARMIN_EMAIL": "test@example.com", "GARMIN_PASSWORD": "password123"}, clear=True)
     @patch('garmin_workouts_mcp.main.sys.exit')
     @patch('garmin_workouts_mcp.main.logger')
     def test_login_integration_login_failure(self, mock_logger, mock_exit, mock_garth_login, mock_save, mock_resume):

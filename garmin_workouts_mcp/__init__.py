@@ -1,3 +1,3 @@
-"""Garmin Workouts MCP Server package."""
+"""open-garmin-coach — Garmin Connect Workouts MCP Server package."""
 
-__version__ = "0.1.0"
+__version__ = "0.7.0"

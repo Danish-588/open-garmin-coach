@@ -1,24 +1,53 @@
 [build-system]
-requires = ["setuptools>=42"]
+requires = ["setuptools>=77.0.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "garmin-workouts-mcp"
-version = "0.6.1"
-description = "Garmin Workouts MCP Server"
+name = "open-garmin-coach"
+version = "0.7.0"
+description = "Open-source MCP server for creating, uploading, and scheduling structured Garmin Connect workouts with AI"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
-    {name = "Stev Witzel"}
+    {name = "Stev Witzel"},
+    {name = "open-garmin-coach contributors"},
+]
+keywords = [
+    "garmin",
+    "garmin-connect",
+    "mcp",
+    "fastmcp",
+    "running",
+    "workouts",
+    "training",
+    "ai-coach",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
     "fastmcp>=2.9.1",
     "garth==0.6.3",
 ]
 
+[project.urls]
+Homepage = "https://danish-588.github.io/open-garmin-coach/"
+Repository = "https://github.com/Danish-588/open-garmin-coach"
+Issues = "https://github.com/Danish-588/open-garmin-coach/issues"
+Upstream = "https://github.com/st3v/garmin-workouts-mcp"
+
 [project.scripts]
+open-garmin-coach = "garmin_workouts_mcp.main:main"
 garmin-workouts-mcp = "garmin_workouts_mcp.main:main"
 
 [tool.setuptools]
-packages = {find = {exclude = ["src*"]}}
+packages = {find = {exclude = ["src*", "docs*", "examples*"]}}
