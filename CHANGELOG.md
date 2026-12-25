@@ -4,6 +4,20 @@ All notable changes to **open-garmin-coach** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] — 2026-12-25
+
+### Added
+- **Garmin Athlete Telemetry & Profile Aggregation (`garmin_workouts_mcp/profile.py`):**
+  - `get_athlete_profile(days=28)` MCP tool combining running/cycling VO2max, resting & max HR, weight, training status, HRV, daily summary, personal records, and rolling N-day activity history (weekly volume trend, longest run, average pace, sport breakdown) with graceful degradation for unsupported watch metrics.
+  - `get_training_readiness(date)` and `get_personal_records()` MCP tools for recovery-aware coaching and race-history calibration.
+  - `open-garmin-coach profile [--days 28] [--out my-profile.json]` CLI subcommand to export a local JSON snapshot for browser import (never committed to git).
+- **Schedule-First Multi-Week Block Planner (`garmin_workouts_mcp/planner.py`):**
+  - `generate_training_block(...)` MCP tool building 1–16 week periodized blocks (Base → Build → Peak → Taper + configurable deload weeks) around custom Mon–Sun availability, per-day time budgets, and travel/event blackout dates.
+- **3D Layered Web Studio (`docs/`):**
+  - Rebuilt with a Carbon Kinetic + Volt palette (and Alpine Light mode), `Bricolage Grotesque` / `IBM Plex Sans` / `IBM Plex Mono` typography, and true CSS 3D depth layers.
+  - Pointer-tilting multi-layer 3D Garmin watch artifact with glass glare, pushers, zone progress arc, and auto-play step simulator.
+  - 3D isometric multi-week volume skyline (click any week prism to inspect or customize), local Garmin Profile drag-and-drop importer (`localStorage` only), flexible Mon–Sun schedule builder with per-day time caps & blackout dates, inline workout step customizer, and full-block `.json` export.
+
 ## [0.8.0] — 2026-12-25
 
 ### Added

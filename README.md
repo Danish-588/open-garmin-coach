@@ -58,6 +58,9 @@ For cloud/headless environments, pass `"env": { "GARTH_TOKEN": "<secret>" }`.
 ## CLI Utilities
 
 ```bash
+# Export your Garmin VO2max, HR, PRs & 28-day history as local JSON for the web studio
+open-garmin-coach profile --days 28 --out my-profile.json
+
 # Calculate VDOT pace zones + Karvonen HR zones (add --json for scripts)
 open-garmin-coach zones --distance 10k --time 45:00 --max-hr 190 --resting-hr 50
 
@@ -73,7 +76,7 @@ open-garmin-coach --version
 <details>
 <summary><strong>1. Single Structured Workout (Daniels Threshold Cruise Intervals)</strong></summary>
 
-**Prompt:** *"Calculate my zones from a 45:00 10K, then upload a 4×6 min threshold cruise session with 60s jogs and fueling notes."*
+**Prompt:** *"Check my Garmin profile & readiness, calculate my zones, and upload a 4×6 min threshold cruise session with 60s jogs and fueling notes."*
 
 **Sample `upload_workout` JSON:** [`examples/daniels_threshold.json`](examples/daniels_threshold.json)
 
@@ -129,9 +132,9 @@ open-garmin-coach --version
 </details>
 
 <details>
-<summary><strong>2. Bulk Upload &amp; Schedule a Full Training Week</strong></summary>
+<summary><strong>2. Bulk Upload &amp; Schedule a Full Multi-Week Block</strong></summary>
 
-Pass [`examples/bulk_week_schedule.json`](examples/bulk_week_schedule.json) to `bulk_upload_and_schedule_workouts`. Every entry is validated locally before calling Garmin Connect, requests are paced (`delay_seconds=1.0`), and the returned report lists every `workoutId`, `workoutScheduleId`, and any partial failure.
+Use `generate_training_block` (1–16 weeks around your custom Mon–Sun availability, per-day time caps, and blackout dates) and pass its `bulk_payload`—or [`examples/bulk_week_schedule.json`](examples/bulk_week_schedule.json)—to `bulk_upload_and_schedule_workouts`. Every entry is validated locally before calling Garmin Connect, requests are paced (`delay_seconds=1.0`), and the report returns every `workoutId`, `workoutScheduleId`, and any partial failure.
 
 </details>
 
@@ -139,7 +142,10 @@ Pass [`examples/bulk_week_schedule.json`](examples/bulk_week_schedule.json) to `
 
 | Tool | Purpose |
 | :--- | :--- |
+| `get_athlete_profile` | Unified Garmin snapshot: VO2max, resting/max HR, training status, HRV, PRs, and rolling N-day activity history |
+| `get_training_readiness` / `get_personal_records` | Daily readiness, HRV, wellness summary, and Garmin Connect PRs for adaptive coaching |
 | `calculate_training_zones` | Deterministic Daniels-Gilbert VDOT pace zones (`min_per_km_range`), race predictions, and optional HR zones |
+| `generate_training_block` | Schedule-first 1–16 week periodized block builder honoring per-day availability, time caps, and blackout dates |
 | `bulk_upload_and_schedule_workouts` | Upload & schedule a full block with local pre-validation, request pacing, and partial-failure reporting |
 | `upload_workout` / `update_workout` | Create or update structured workouts (with workout-level `description`, repeats, pace/HR/power/cadence/speed targets) |
 | `schedule_workout` / `unschedule_workout` | Place workouts on a `YYYY-MM-DD` calendar date or remove scheduled instances without deleting templates |
