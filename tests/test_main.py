@@ -1,5 +1,6 @@
-import pytest
 from unittest.mock import patch
+
+import pytest
 
 
 class TestListWorkouts:
@@ -8,9 +9,8 @@ class TestListWorkouts:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_list_workouts_success(self, mock_connectapi):
         """Test successful retrieval of workouts."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        list_workouts_func = main_module.list_workouts.fn
+        list_workouts_func = main_module.list_workouts
 
         # Arrange
         expected_workouts = [
@@ -42,9 +42,8 @@ class TestListWorkouts:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_list_workouts_empty_list(self, mock_connectapi):
         """Test when no workouts are returned."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        list_workouts_func = main_module.list_workouts.fn
+        list_workouts_func = main_module.list_workouts
 
         # Arrange
         mock_connectapi.return_value = []
@@ -60,9 +59,8 @@ class TestListWorkouts:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_list_workouts_api_error(self, mock_connectapi):
         """Test when the Garmin API raises an exception."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        list_workouts_func = main_module.list_workouts.fn
+        list_workouts_func = main_module.list_workouts
 
         # Arrange
         mock_connectapi.side_effect = Exception("API connection failed")
@@ -76,9 +74,8 @@ class TestListWorkouts:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_list_workouts_none_response(self, mock_connectapi):
         """Test when the API returns None."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        list_workouts_func = main_module.list_workouts.fn
+        list_workouts_func = main_module.list_workouts
 
         # Arrange
         mock_connectapi.return_value = None
@@ -97,9 +94,8 @@ class TestGetWorkout:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_workout_success(self, mock_connectapi):
         """Test successful retrieval of a specific workout."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_workout_func = main_module.get_workout.fn
+        get_workout_func = main_module.get_workout
 
         # Arrange
         workout_id = "12345"
@@ -121,9 +117,8 @@ class TestGetWorkout:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_workout_not_found(self, mock_connectapi):
         """Test get_workout when the workout is not found."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_workout_func = main_module.get_workout.fn
+        get_workout_func = main_module.get_workout
 
         # Arrange
         workout_id = "non_existent_id"
@@ -139,9 +134,8 @@ class TestGetWorkout:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_workout_api_error(self, mock_connectapi):
         """Test get_workout when the API call fails."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_workout_func = main_module.get_workout.fn
+        get_workout_func = main_module.get_workout
 
         # Arrange
         workout_id = "12345"
@@ -158,9 +152,8 @@ class TestScheduleWorkout:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_schedule_workout_success(self, mock_connectapi):
         """Test successful workout scheduling."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        schedule_workout_func = main_module.schedule_workout.fn
+        schedule_workout_func = main_module.schedule_workout
 
         # Arrange
         workout_id = "12345"
@@ -181,9 +174,8 @@ class TestScheduleWorkout:
 
     def test_schedule_workout_invalid_date_format(self,):
         """Test schedule_workout with invalid date format."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        schedule_workout_func = main_module.schedule_workout.fn
+        schedule_workout_func = main_module.schedule_workout
 
         with pytest.raises(ValueError, match=r"Date must be in ISO format \(YYYY-MM-DD\)"):
             schedule_workout_func("123", "01/15/2024")
@@ -191,9 +183,8 @@ class TestScheduleWorkout:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_schedule_workout_api_error(self, mock_connectapi):
         """Test schedule_workout when the API call fails."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        schedule_workout_func = main_module.schedule_workout.fn
+        schedule_workout_func = main_module.schedule_workout
 
         # Arrange
         workout_id = "12345"
@@ -213,9 +204,8 @@ class TestDeleteWorkout:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_delete_workout_success(self, mock_connectapi):
         """Test successful workout deletion."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        delete_workout_func = main_module.delete_workout.fn
+        delete_workout_func = main_module.delete_workout
 
         # Arrange
         workout_id = "12345"
@@ -234,9 +224,8 @@ class TestDeleteWorkout:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_delete_workout_api_error(self, mock_connectapi):
         """Test delete_workout when API raises an exception."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        delete_workout_func = main_module.delete_workout.fn
+        delete_workout_func = main_module.delete_workout
 
         # Arrange
         workout_id = "12345"
@@ -259,9 +248,8 @@ class TestGetActivity:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_activity_success(self, mock_connectapi):
         """Test successful retrieval of a specific activity."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_activity_func = main_module.get_activity.fn
+        get_activity_func = main_module.get_activity
 
         # Arrange
         activity_id = "12345678901"
@@ -286,9 +274,8 @@ class TestGetActivity:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_activity_not_found(self, mock_connectapi):
         """Test get_activity when the activity is not found."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_activity_func = main_module.get_activity.fn
+        get_activity_func = main_module.get_activity
 
         # Arrange
         activity_id = "non_existent_id"
@@ -304,9 +291,8 @@ class TestGetActivity:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_activity_api_error(self, mock_connectapi):
         """Test get_activity when the API call fails."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_activity_func = main_module.get_activity.fn
+        get_activity_func = main_module.get_activity
 
         # Arrange
         activity_id = "12345678901"
@@ -325,9 +311,8 @@ class TestListActivities:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_list_activities_default_params(self, mock_connectapi):
         """Test listing activities with default parameters."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        list_activities_func = main_module.list_activities.fn
+        list_activities_func = main_module.list_activities
 
         # Arrange
         expected_activities = [
@@ -363,9 +348,8 @@ class TestListActivities:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_list_activities_with_pagination(self, mock_connectapi):
         """Test listing activities with custom pagination parameters."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        list_activities_func = main_module.list_activities.fn
+        list_activities_func = main_module.list_activities
 
         # Arrange
         expected_activities = []
@@ -385,9 +369,8 @@ class TestListActivities:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_list_activities_with_activity_type_filter(self, mock_connectapi):
         """Test listing activities filtered by activity type."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        list_activities_func = main_module.list_activities.fn
+        list_activities_func = main_module.list_activities
 
         # Arrange
         expected_activities = [
@@ -413,9 +396,8 @@ class TestListActivities:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_list_activities_with_search_filter(self, mock_connectapi):
         """Test listing activities filtered by search term."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        list_activities_func = main_module.list_activities.fn
+        list_activities_func = main_module.list_activities
 
         # Arrange
         expected_activities = [
@@ -441,9 +423,8 @@ class TestListActivities:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_list_activities_with_all_filters(self, mock_connectapi):
         """Test listing activities with all filters applied."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        list_activities_func = main_module.list_activities.fn
+        list_activities_func = main_module.list_activities
 
         # Arrange
         expected_activities = []
@@ -468,9 +449,8 @@ class TestListActivities:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_list_activities_empty_result(self, mock_connectapi):
         """Test listing activities when no activities are found."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        list_activities_func = main_module.list_activities.fn
+        list_activities_func = main_module.list_activities
 
         # Arrange
         mock_connectapi.return_value = []
@@ -489,9 +469,8 @@ class TestListActivities:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_list_activities_api_error(self, mock_connectapi):
         """Test list_activities when the API call fails."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        list_activities_func = main_module.list_activities.fn
+        list_activities_func = main_module.list_activities
 
         # Arrange
         mock_connectapi.side_effect = Exception("API connection failed")
@@ -513,9 +492,8 @@ class TestGetActivityWeather:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_activity_weather_success(self, mock_connectapi):
         """Test successful retrieval of activity weather data."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_activity_weather_func = main_module.get_activity_weather.fn
+        get_activity_weather_func = main_module.get_activity_weather
 
         # Arrange
         activity_id = "12345678901"
@@ -542,9 +520,8 @@ class TestGetActivityWeather:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_activity_weather_no_data(self, mock_connectapi):
         """Test get_activity_weather when no weather data is available."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_activity_weather_func = main_module.get_activity_weather.fn
+        get_activity_weather_func = main_module.get_activity_weather
 
         # Arrange
         activity_id = "12345678901"
@@ -560,9 +537,8 @@ class TestGetActivityWeather:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_activity_weather_api_error(self, mock_connectapi):
         """Test get_activity_weather when the API call fails."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_activity_weather_func = main_module.get_activity_weather.fn
+        get_activity_weather_func = main_module.get_activity_weather
 
         # Arrange
         activity_id = "12345678901"
@@ -577,9 +553,8 @@ class TestGetActivityWeather:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_activity_weather_empty_response(self, mock_connectapi):
         """Test get_activity_weather when API returns empty response."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_activity_weather_func = main_module.get_activity_weather.fn
+        get_activity_weather_func = main_module.get_activity_weather
 
         # Arrange
         activity_id = "12345678901"
@@ -598,9 +573,8 @@ class TestGenerateWorkoutDataPrompt:
 
     def test_generate_workout_data_prompt_success(self):
         """Test successful prompt generation."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        generate_workout_data_prompt_func = main_module.generate_workout_data_prompt.fn
+        generate_workout_data_prompt_func = main_module.generate_workout_data_prompt
 
         # Arrange
         description = "30 minute easy run"
@@ -623,9 +597,8 @@ class TestUploadWorkout:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_upload_workout_success(self, mock_connectapi, mock_make_payload):
         """Test successful workout upload."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        upload_workout_func = main_module.upload_workout.fn
+        upload_workout_func = main_module.upload_workout
 
         # Arrange
         workout_data = {
@@ -653,9 +626,8 @@ class TestUploadWorkout:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_upload_workout_no_workout_id(self, mock_connectapi, mock_make_payload):
         """Test upload_workout when no workout ID is returned."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        upload_workout_func = main_module.upload_workout.fn
+        upload_workout_func = main_module.upload_workout
 
         # Arrange
         workout_data = {"name": "Test Workout", "type": "running", "steps": []}
@@ -674,9 +646,8 @@ class TestGetCalendar:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_calendar_monthly_success(self, mock_connectapi):
         """Test successful retrieval of monthly calendar data."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_calendar_func = main_module.get_calendar.fn
+        get_calendar_func = main_module.get_calendar
 
         # Arrange
         year, month = 2025, 6
@@ -706,9 +677,8 @@ class TestGetCalendar:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_calendar_weekly_success(self, mock_connectapi):
         """Test successful retrieval of weekly calendar data."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_calendar_func = main_module.get_calendar.fn
+        get_calendar_func = main_module.get_calendar
 
         # Arrange
         year, month, day = 2025, 6, 10
@@ -738,9 +708,8 @@ class TestGetCalendar:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_calendar_weekly_custom_start(self, mock_connectapi):
         """Test weekly calendar with custom start parameter."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_calendar_func = main_module.get_calendar.fn
+        get_calendar_func = main_module.get_calendar
 
         # Arrange
         year, month, day, start = 2025, 6, 10, 2
@@ -756,9 +725,8 @@ class TestGetCalendar:
 
     def test_get_calendar_invalid_year(self):
         """Test get_calendar with invalid year."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_calendar_func = main_module.get_calendar.fn
+        get_calendar_func = main_module.get_calendar
 
         # Test year too low
         with pytest.raises(ValueError, match="Year must be between 1900 and 2100, got 1899"):
@@ -770,9 +738,8 @@ class TestGetCalendar:
 
     def test_get_calendar_invalid_month(self):
         """Test get_calendar with invalid month."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_calendar_func = main_module.get_calendar.fn
+        get_calendar_func = main_module.get_calendar
 
         # Test month too low
         with pytest.raises(ValueError, match="Month must be between 1 and 12, got 0"):
@@ -784,9 +751,8 @@ class TestGetCalendar:
 
     def test_get_calendar_invalid_day(self):
         """Test get_calendar with invalid day."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_calendar_func = main_module.get_calendar.fn
+        get_calendar_func = main_module.get_calendar
 
         # Test day too low
         with pytest.raises(ValueError, match="Day must be between 1 and 31, got 0"):
@@ -799,9 +765,8 @@ class TestGetCalendar:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_calendar_empty_response(self, mock_connectapi):
         """Test get_calendar when API returns empty response."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_calendar_func = main_module.get_calendar.fn
+        get_calendar_func = main_module.get_calendar
 
         # Arrange
         mock_connectapi.return_value = None
@@ -816,9 +781,8 @@ class TestGetCalendar:
     @patch('garmin_workouts_mcp.main.garth.connectapi')
     def test_get_calendar_api_error(self, mock_connectapi):
         """Test get_calendar when API raises an exception."""
-        # Import the actual function, not the FunctionTool wrapper
         import garmin_workouts_mcp.main as main_module
-        get_calendar_func = main_module.get_calendar.fn
+        get_calendar_func = main_module.get_calendar
 
         # Arrange
         mock_connectapi.side_effect = Exception("API connection failed")

@@ -1,20 +1,21 @@
-
 import pytest
+
 from garmin_workouts_mcp.garmin_workout import (
-    make_payload,
-    get_sport_type,
-    process_step,
-    process_regular_step,
-    process_repeat_step,
-    process_target,
+    DEFAULT_PACE,
     calculate_estimated_duration,
-    calculate_value_range,
     calculate_pace_range,
+    calculate_steps_duration,
+    calculate_value_range,
     convert_value_to_unit,
     estimate_step_duration,
-    calculate_steps_duration,
-    DEFAULT_PACE
+    get_sport_type,
+    make_payload,
+    process_regular_step,
+    process_repeat_step,
+    process_step,
+    process_target,
 )
+
 
 def test_get_sport_type_unsupported():
     with pytest.raises(ValueError, match="Unsupported sport type: foobar"):

@@ -1,9 +1,11 @@
-from fastmcp import FastMCP
-import garth
+import logging
 import os
 import sys
-import logging
 from datetime import datetime
+
+import garth
+from fastmcp import FastMCP
+
 from .garmin_workout import make_payload
 
 LIST_WORKOUTS_ENDPOINT = "/workout-service/workouts"
@@ -68,7 +70,12 @@ def get_activity(activity_id: str) -> dict:
     return activity
 
 @mcp.tool
-def list_activities(limit: int = 20, start: int = 0, activityType: str = None, search: str = None) -> dict:
+def list_activities(
+    limit: int = 20,
+    start: int = 0,
+    activityType: str | None = None,
+    search: str | None = None,
+) -> dict:
     """
     List activities (completed runs, rides, swims, etc.) from Garmin Connect.
 
@@ -147,7 +154,7 @@ def schedule_workout(workout_id: str, date: str) -> dict:
     result = garth.connectapi(endpoint, method="POST", json=payload)
     workout_scheduled_id = result.get("workoutScheduleId")
     if workout_scheduled_id is None:
-        raise Exception(f"Scheduling workout failed: {result}")
+        raise RuntimeError(f"Scheduling workout failed: {result}")
 
     return {"workoutScheduleId": str(workout_scheduled_id)}
 
@@ -168,7 +175,7 @@ def delete_workout(workout_id: str) -> bool:
         garth.connectapi(endpoint, method="DELETE")
         logger.info("Workout %s deleted successfully", workout_id)
         return True
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error("Failed to delete workout %s: %s", workout_id, e)
         return False
 
@@ -205,15 +212,15 @@ def upload_workout(workout_data: dict) -> dict:
         workout_id = result.get("workoutId")
 
         if workout_id is None:
-            raise Exception("No workout ID returned")
+            raise RuntimeError("No workout ID returned")
 
         return {"workoutId": str(workout_id)}
 
-    except Exception as e:
-        raise Exception(f"Failed to upload workout to Garmin Connect: {str(e)}")
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"Failed to upload workout to Garmin Connect: {e}")
 
 @mcp.tool
-def get_calendar(year: int, month: int, day: int = None, start: int = 1) -> dict:
+def get_calendar(year: int, month: int, day: int | None = None, start: int = 1) -> dict:
     """
     Get calendar data from Garmin Connect for different time periods.
 
@@ -245,9 +252,8 @@ def get_calendar(year: int, month: int, day: int = None, start: int = 1) -> dict
     if not (1 <= month <= 12):
         raise ValueError(f"Month must be between 1 and 12, got {month}")
 
-    if day is not None:
-        if not (1 <= day <= 31):
-            raise ValueError(f"Day must be between 1 and 31, got {day}")
+    if day is not None and not (1 <= day <= 31):
+        raise ValueError(f"Day must be between 1 and 31, got {day}")
 
     # Convert month from 1-based (human readable) to 0-based (Garmin API)
     garmin_month = month - 1
@@ -339,7 +345,7 @@ def login():
     garth_home = os.environ.get("GARTH_HOME", "~/.garth")
     try:
         garth.resume(garth_home)
-    except Exception:
+    except Exception:  # noqa: BLE001
         email = os.environ.get("GARMIN_EMAIL")
         password = os.environ.get("GARMIN_PASSWORD")
 
@@ -348,12 +354,12 @@ def login():
 
         try:
             garth.login(email, password)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.error("Login failed: %s", e)
             sys.exit(1)
-
-        # Save credentials for future use
-        garth.save(garth_home)
+        else:
+            # Save credentials for future use
+            garth.save(garth_home)
 
 def main():
     """Main entry point for the console script."""

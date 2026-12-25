@@ -1,6 +1,3 @@
-from typing import List, Tuple
-
-
 # Sport type mapping
 SPORT_TYPE_MAPPING = {
     "running": {"sportTypeId": 1, "sportTypeKey": "running", "displayOrder": 1},
@@ -117,7 +114,7 @@ def get_sport_type(sport_type_key: str) -> dict:
     return sport_type
 
 
-def process_steps(steps_array: List[dict], step_order: int) -> dict:
+def process_steps(steps_array: list[dict], step_order: int) -> dict:
     """
     Recursively processes an array of steps.
 
@@ -314,7 +311,7 @@ def convert_target_values(step: dict, target_type_key: str) -> dict:
     return {"targetValueOne": target_value_one, "targetValueTwo": target_value_two}
 
 
-def calculate_value_range(value: float, target_type_key: str) -> Tuple[float, float]:
+def calculate_value_range(value: float, target_type_key: str) -> tuple[float, float]:
     """
     Calculates the value range for a target based on the target type.
 
@@ -330,7 +327,7 @@ def calculate_value_range(value: float, target_type_key: str) -> Tuple[float, fl
     return (value * 0.95, value * 1.05)
 
 
-def calculate_pace_range(pace: float) -> Tuple[float, float]:
+def calculate_pace_range(pace: float) -> tuple[float, float]:
     """
     Calculates the pace range based on the target pace.
 
@@ -368,7 +365,7 @@ def convert_value_to_unit(value: float, unit: str) -> float:
     return value
 
 
-def calculate_estimated_duration(workout_segments: List[dict]) -> int:
+def calculate_estimated_duration(workout_segments: list[dict]) -> int:
     """
     Calculates the estimated duration of a workout based on its segments and steps.
 
@@ -398,7 +395,7 @@ def calculate_estimated_duration(workout_segments: List[dict]) -> int:
     return int(duration)
 
 
-def calculate_steps_duration(steps: List[dict], sport_type: str) -> int:
+def calculate_steps_duration(steps: list[dict], sport_type: str) -> int:
     """
     Calculates the duration for an array of steps.
 
