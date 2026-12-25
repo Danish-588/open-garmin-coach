@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>open-garmin-coach — AI Training Plans to Structured Garmin Watch Workouts</title>
+  <meta
+    name="description"
+    content="Open-source MCP server and interactive running philosophy & workout prompt builder for uploading and scheduling structured workouts directly to Garmin Connect."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand" aria-label="open-garmin-coach home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="4" width="12" height="16" rx="4" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+        </span>
+        <span>open-garmin-coach</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#philosophies">Philosophies</a>
+        <a href="#builder">Prompt &amp; JSON Builder</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="#roadmap">Roadmap</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle dark and light theme">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <span id="theme-toggle-label">Light</span>
+        </button>
+        <a
+          class="icon-btn"
+          href="https://github.com/Danish-588/open-garmin-coach"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GitHub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <p class="hero-eyebrow">Open-Source MCP Server · MIT Licensed</p>
+          <h1>Turn training philosophies into structured Garmin watch workouts.</h1>
+          <p class="hero-subtitle">
+            Connect Antigravity, Claude, or any MCP client directly to Garmin Connect.
+            Build pace-calibrated training blocks with workout-level notes, rate-limited bulk scheduling,
+            and zero plaintext passwords.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#builder">Try Workout &amp; Prompt Builder</a>
+            <a class="btn btn-secondary" href="#quickstart">Quickstart</a>
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/Danish-588/open-garmin-coach"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View on GitHub
+            </a>
+          </div>
+          <div class="hero-meta">
+            <span>FastMCP 4.x Ready</span>
+            <span>Python 3.10–3.13</span>
+            <span>CLI Login + Cloud <code>GARTH_TOKEN</code></span>
+          </div>
+        </div>
+
+        <aside class="pipeline-card" aria-label="How open-garmin-coach works">
+          <div class="pipeline-title">How It Works</div>
+          <div class="pipeline-steps">
+            <div class="pipeline-step">
+              <div class="step-num">01</div>
+              <div>
+                <h3>Describe or Pick a Plan</h3>
+                <p>Choose a training philosophy, race distance, and pace or goal time below—or describe a session in plain language.</p>
+              </div>
+            </div>
+            <div class="pipeline-step">
+              <div class="step-num">02</div>
+              <div>
+                <h3>AI Coach + MCP Server</h3>
+                <p>Your AI client generates validated Garmin JSON (steps, repeats, targets, descriptions) and calls <code>bulk_upload_and_schedule_workouts</code>.</p>
+              </div>
+            </div>
+            <div class="pipeline-step">
+              <div class="step-num">03</div>
+              <div>
+                <h3>Ready on Your Garmin Watch</h3>
+                <p>Workouts land directly on your Garmin Connect calendar with pace or HR targets and sync automatically to your watch.</p>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Philosophy Explorer -->
+    <section id="philosophies" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <p class="section-kicker">01 · Training Methodologies</p>
+            <h2>Running Philosophy Explorer</h2>
+            <p class="section-lead">
+              Compare seven proven endurance frameworks—original educational summaries you can load straight into the workout builder below.
+            </p>
+          </div>
+        </div>
+
+        <div id="philosophy-tabs" class="philosophy-tabs" role="tablist" aria-label="Running training philosophies"></div>
+
+        <div class="philosophy-detail" role="tabpanel">
+          <div class="philosophy-detail-top">
+            <div>
+              <h3 id="phil-title">Jack Daniels (VDOT)</h3>
+              <p id="phil-summary" class="philosophy-detail-subtitle"></p>
+            </div>
+            <button id="load-into-builder" class="btn btn-primary btn-sm" type="button">
+              Load into Workout Builder ↓
+            </button>
+          </div>
+
+          <div class="philosophy-body">
+            <div>
+              <div class="block-label">Core Principles</div>
+              <ul id="phil-principles" class="principle-list"></ul>
+            </div>
+
+            <div>
+              <div class="intensity-block">
+                <div class="block-label">Typical Intensity Distribution</div>
+                <div class="intensity-bar" aria-hidden="true">
+                  <div id="seg-easy" class="intensity-seg easy"></div>
+                  <div id="seg-moderate" class="intensity-seg moderate"></div>
+                  <div id="seg-hard" class="intensity-seg hard"></div>
+                </div>
+                <div class="intensity-legend tabular">
+                  <span class="legend-item"><span class="swatch easy"></span><span id="leg-easy"></span></span>
+                  <span class="legend-item"><span class="swatch moderate"></span><span id="leg-moderate"></span></span>
+                  <span class="legend-item"><span class="swatch hard"></span><span id="leg-hard"></span></span>
+                </div>
+              </div>
+
+              <div>
+                <div class="block-label">Signature Workouts</div>
+                <div id="phil-signatures" class="signature-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Workout & MCP Prompt Builder -->
+    <section id="builder" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <p class="section-kicker">02 · Interactive Generator</p>
+            <h2>Workout &amp; MCP Prompt Builder</h2>
+            <p class="section-lead">
+              Tune your philosophy, race distance, target pace, and weekly frequency to preview color-coded workouts,
+              copy a ready-to-run MCP prompt, or inspect valid Garmin MCP JSON.
+            </p>
+          </div>
+        </div>
+
+        <form class="builder-controls" onsubmit="return false;" aria-label="Workout builder settings">
+          <div class="control-group col-4">
+            <label class="control-label" for="builder-philosophy">Training Philosophy</label>
+            <select id="builder-philosophy" class="select-input"></select>
+          </div>
+
+          <div class="control-group col-5">
+            <span class="control-label">Race Distance</span>
+            <div class="segmented" role="group" aria-label="Race distance">
+              <button type="button" data-distance="5k" aria-pressed="false">5K</button>
+              <button type="button" data-distance="10k" aria-pressed="false">10K</button>
+              <button type="button" data-distance="half" aria-pressed="false">Half</button>
+              <button type="button" data-distance="marathon" aria-pressed="true">Marathon</button>
+              <button type="button" data-distance="ultra50k" aria-pressed="false">50K</button>
+            </div>
+          </div>
+
+          <div class="control-group col-3">
+            <span class="control-label">Display Units</span>
+            <div class="segmented" role="group" aria-label="Pace display unit">
+              <button type="button" data-unit="km" aria-pressed="true">min/km</button>
+              <button type="button" data-unit="mi" aria-pressed="false">min/mi</button>
+            </div>
+          </div>
+
+          <div class="control-group col-4">
+            <span class="control-label">Calibration Input</span>
+            <div class="segmented" role="group" aria-label="Calibration input mode">
+              <button type="button" data-input-mode="goal" aria-pressed="true">Goal Race Time</button>
+              <button type="button" data-input-mode="easy" aria-pressed="false">Easy Pace</button>
+            </div>
+          </div>
+
+          <div class="control-group col-4">
+            <label class="control-label" id="builder-pace-label" for="builder-pace-input">
+              Goal Marathon Time (H:MM:SS)
+            </label>
+            <input
+              id="builder-pace-input"
+              class="text-input mono"
+              type="text"
+              value="3:35:00"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <span id="builder-input-error" class="input-error" role="alert"></span>
+          </div>
+
+          <div class="control-group col-4">
+            <label class="control-label" for="builder-days">
+              <span>Running Days / Week</span>
+            </label>
+            <div class="range-row">
+              <input id="builder-days" type="range" min="3" max="7" step="1" value="5" />
+              <span id="builder-days-value" class="range-value tabular">5 days</span>
+            </div>
+          </div>
+        </form>
+
+        <!-- Calculated Pace Zones -->
+        <div class="zones-grid tabular" aria-label="Suggested training pace zones">
+          <div class="zone-card easy">
+            <div class="zone-name">Easy (E)</div>
+            <div id="zone-easy-val" class="zone-pace">—</div>
+            <div class="zone-desc">Conversational aerobic base &amp; recovery</div>
+          </div>
+          <div class="zone-card marathon">
+            <div class="zone-name">Marathon / Steady (M)</div>
+            <div id="zone-marathon-val" class="zone-pace">—</div>
+            <div class="zone-desc">Aerobic economy &amp; steady race rhythm</div>
+          </div>
+          <div class="zone-card threshold">
+            <div class="zone-name">Threshold (T)</div>
+            <div id="zone-threshold-val" class="zone-pace">—</div>
+            <div class="zone-desc">Comfortably hard lactate clearance</div>
+          </div>
+          <div class="zone-card interval">
+            <div class="zone-name">Interval (I)</div>
+            <div id="zone-interval-val" class="zone-pace">—</div>
+            <div class="zone-desc">VO2max repeats &amp; aerobic power</div>
+          </div>
+        </div>
+
+        <!-- Sample Week Visual Cards -->
+        <div class="week-header">
+          <h3>Sample Structured Training Week</h3>
+          <span class="week-hint">Click any active workout card to inspect its exact Garmin MCP JSON below.</span>
+        </div>
+        <div id="week-grid" class="week-grid"></div>
+
+        <!-- Output Panel -->
+        <div class="output-panel">
+          <div class="output-toolbar">
+            <div class="output-tabs" role="tablist" aria-label="Generated output format">
+              <button type="button" class="output-tab" data-output-tab="prompt" role="tab" aria-selected="true">
+                MCP Prompt
+              </button>
+              <button type="button" class="output-tab" data-output-tab="json-single" role="tab" aria-selected="false">
+                Selected Workout JSON
+              </button>
+              <button type="button" class="output-tab" data-output-tab="json-bulk" role="tab" aria-selected="false">
+                Full Week Bulk JSON
+              </button>
+            </div>
+            <div class="output-actions">
+              <button id="copy-output-btn" type="button" class="btn btn-primary btn-sm">Copy</button>
+            </div>
+          </div>
+          <pre id="output-code" class="code-viewer"></pre>
+          <div class="output-footnote">
+            <span id="output-footnote-text"></span>
+            <span>Schema validated against <code>garmin_workouts_mcp.garmin_workout.make_payload</code></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compact Quickstart -->
+    <section id="quickstart" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <p class="section-kicker">03 · Setup in 60 Seconds</p>
+            <h2>Quickstart</h2>
+            <p class="section-lead">
+              Authenticate locally with interactive MFA or export a <code>GARTH_TOKEN</code> for cloud environments—never put your password in chat.
+            </p>
+          </div>
+        </div>
+
+        <div class="quickstart-grid">
+          <article class="quickstart-card">
+            <h3>1. Install</h3>
+            <p>Install from source in a clean virtual environment (Python 3.10–3.13).</p>
+            <pre class="mini-code"><code>git clone https://github.com/Danish-588/open-garmin-coach.git
+cd open-garmin-coach
+python -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -e .</code></pre>
+          </article>
+
+          <article class="quickstart-card">
+            <h3>2. Authenticate (Local or Cloud)</h3>
+            <p>Run interactive login with hidden password + MFA, or export a token for cloud sessions.</p>
+            <pre class="mini-code"><code># Local (saves tokens to ~/.garth)
+open-garmin-coach login
+
+# Cloud / headless (prints GARTH_TOKEN)
+open-garmin-coach login --export-token</code></pre>
+          </article>
+
+          <article class="quickstart-card">
+            <h3>3. Connect Your MCP Client</h3>
+            <p>Point Antigravity or Claude Desktop to <code>open-garmin-coach</code>.</p>
+            <pre class="mini-code"><code>{
+  "mcpServers": {
+    "open-garmin-coach": {
+      "command": "open-garmin-coach"
+    }
+  }
+}</code></pre>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Roadmap & Community Ideas -->
+    <section id="roadmap" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <p class="section-kicker">04 · Open Source</p>
+            <h2>Roadmap &amp; Community Ideas</h2>
+            <p class="section-lead">
+              Built in the open for runners and developers. Filter what's shipped, what's next, and where contributions are most welcome.
+            </p>
+          </div>
+
+          <div class="filter-row" role="group" aria-label="Filter roadmap items">
+            <button type="button" class="filter-btn" data-roadmap-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="filter-btn" data-roadmap-filter="shipped" aria-pressed="false">Shipped</button>
+            <button type="button" class="filter-btn" data-roadmap-filter="planned" aria-pressed="false">Planned</button>
+            <button type="button" class="filter-btn" data-roadmap-filter="idea" aria-pressed="false">Community Ideas</button>
+          </div>
+        </div>
+
+        <div id="roadmap-grid" class="roadmap-grid"></div>
+
+        <div class="roadmap-cta-bar">
+          <div>
+            <h3>Have a training philosophy or MCP tool idea?</h3>
+            <p>Vote on planned features, request new tools, or submit an original training methodology card.</p>
+          </div>
+          <div class="header-actions">
+            <a
+              class="btn btn-secondary btn-sm"
+              href="https://github.com/Danish-588/open-garmin-coach/issues/new?template=training_philosophy.yml"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Propose a Philosophy
+            </a>
+            <a
+              class="btn btn-primary btn-sm"
+              href="https://github.com/Danish-588/open-garmin-coach/issues/new?template=feature_request.yml"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Request a Feature
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>open-garmin-coach</strong> · Community fork of
+        <a href="https://github.com/st3v/garmin-workouts-mcp" target="_blank" rel="noopener noreferrer">st3v/garmin-workouts-mcp</a>
+        (MIT License). Unofficial Garmin Connect integration; not affiliated with Garmin Ltd.
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/Danish-588/open-garmin-coach" target="_blank" rel="noopener noreferrer">Repository</a>
+        <a href="https://github.com/Danish-588/open-garmin-coach/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contributing</a>
+        <a href="https://github.com/Danish-588/open-garmin-coach/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
