@@ -23,8 +23,11 @@ class TestMCPIntegration:
             "get_activity_weather",
             "get_calendar",
             "schedule_workout",
+            "unschedule_workout",
             "delete_workout",
             "upload_workout",
+            "update_workout",
+            "calculate_training_zones",
             "bulk_upload_and_schedule_workouts",
             "generate_workout_data_prompt"
         }

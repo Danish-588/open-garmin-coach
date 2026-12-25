@@ -1,15 +1,19 @@
 import argparse
 import getpass
+import json
 import logging
 import os
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 
 import garth
 from fastmcp import FastMCP
 
+from . import __version__
 from .garmin_workout import make_payload
+from .zones import compute_training_zones, format_duration
 
 LIST_WORKOUTS_ENDPOINT = "/workout-service/workouts"
 GET_WORKOUT_ENDPOINT = "/workout-service/workout/{workout_id}"
@@ -18,6 +22,7 @@ GET_ACTIVITY_WEATHER_ENDPOINT = "/activity-service/activity/{activity_id}/weathe
 LIST_ACTIVITIES_ENDPOINT = "/activitylist-service/activities/search/activities"
 CREATE_WORKOUT_ENDPOINT = "/workout-service/workout"
 SCHEDULE_WORKOUT_ENDPOINT = "/workout-service/schedule/{workout_id}"
+UNSCHEDULE_WORKOUT_ENDPOINT = "/workout-service/schedule/{workout_schedule_id}"
 CALENDAR_WEEK_ENDPOINT = "/calendar-service/year/{year}/month/{month}/day/{day}/start/{start}"
 CALENDAR_MONTH_ENDPOINT = "/calendar-service/year/{year}/month/{month}"
 
@@ -161,6 +166,32 @@ def schedule_workout(workout_id: str, date: str) -> dict:
 
     return {"workoutScheduleId": str(workout_scheduled_id)}
 
+
+@mcp.tool
+def unschedule_workout(workout_schedule_id: str) -> bool:
+    """
+    Remove a scheduled workout instance from the Garmin Connect calendar
+    without deleting the underlying workout template.
+
+    Args:
+        workout_schedule_id: The schedule ID returned by `schedule_workout` or
+            `bulk_upload_and_schedule_workouts` (also visible in `get_calendar`).
+
+    Returns:
+        True if unscheduling succeeded, False otherwise.
+    """
+    endpoint = UNSCHEDULE_WORKOUT_ENDPOINT.format(
+        workout_schedule_id=workout_schedule_id
+    )
+    try:
+        garth.connectapi(endpoint, method="DELETE")
+        logger.info("Scheduled workout %s removed successfully", workout_schedule_id)
+        return True
+    except Exception as e:  # noqa: BLE001
+        logger.error("Failed to unschedule workout %s: %s", workout_schedule_id, e)
+        return False
+
+
 @mcp.tool
 def delete_workout(workout_id: str) -> bool:
     """
@@ -221,6 +252,76 @@ def upload_workout(workout_data: dict) -> dict:
 
     except Exception as e:  # noqa: BLE001
         raise RuntimeError(f"Failed to upload workout to Garmin Connect: {e}")
+
+
+@mcp.tool
+def update_workout(workout_id: str, workout_data: dict) -> dict:
+    """
+    Update an existing structured workout on Garmin Connect in place.
+
+    Args:
+        workout_id: ID of the existing workout on Garmin Connect.
+        workout_data: Full replacement workout data in the same JSON format accepted by
+            `upload_workout` (name, optional description, type, and steps).
+
+    Returns:
+        Dictionary confirming the updated `workoutId` and `updated: True`.
+
+    Raises:
+        ValueError: If `workout_id` is empty.
+        RuntimeError: If converting or updating the workout fails.
+    """
+    workout_id_str = str(workout_id).strip()
+    if not workout_id_str:
+        raise ValueError("workout_id must be a non-empty string")
+
+    try:
+        payload = make_payload(workout_data)
+        payload["workoutId"] = (
+            int(workout_id_str) if workout_id_str.isdigit() else workout_id_str
+        )
+        endpoint = GET_WORKOUT_ENDPOINT.format(workout_id=workout_id_str)
+        garth.connectapi(endpoint, method="PUT", json=payload)
+        logger.info("Workout %s updated successfully", workout_id_str)
+        return {"workoutId": workout_id_str, "updated": True}
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"Failed to update workout {workout_id_str}: {e}")
+
+
+@mcp.tool
+def calculate_training_zones(
+    distance: str,
+    time: str,
+    max_hr: int | None = None,
+    resting_hr: int | None = None,
+) -> dict:
+    """
+    Calculate deterministic VDOT pace zones (Easy, Marathon, Threshold, Interval,
+    Repetition), equivalent race predictions, and optional Heart Rate zones from a
+    recent or goal race performance.
+
+    Returns Garmin-ready decimal `min_per_km_range` values that can be passed directly
+    into `upload_workout` or `bulk_upload_and_schedule_workouts`, eliminating LLM pace
+    conversion errors.
+
+    Args:
+        distance: Race distance name ('5k', '10k', '15k', 'half', 'marathon', '50k')
+            or a numeric distance in kilometers (e.g., '10' or '21.1').
+        time: Finish time in 'MM:SS' or 'H:MM:SS' format (e.g., '21:30' or '3:30:00').
+        max_hr: Optional maximum heart rate in bpm (100-240) to include 5 HR zones.
+        resting_hr: Optional resting heart rate in bpm to use Karvonen Heart Rate Reserve
+            (requires `max_hr`).
+
+    Returns:
+        Dictionary with `vdot`, `equivalent_races`, `pace_zones` (with `min_per_km_range`,
+        `pace_km`, `pace_mi`), and optional `hr_zones`.
+    """
+    return compute_training_zones(
+        distance=distance,
+        time=time,
+        max_hr=max_hr,
+        resting_hr=resting_hr,
+    )
 
 
 @mcp.tool
@@ -606,11 +707,119 @@ def login():
             garth.save(garth_home)
 
 
+def validate_workout_files(paths: list[str]) -> int:
+    """Validate one or more workout or bulk-schedule JSON files offline via make_payload."""
+    has_errors = False
+
+    for raw_path in paths:
+        file_path = Path(raw_path)
+        try:
+            data = json.loads(file_path.read_text(encoding="utf-8"))
+        except Exception as e:  # noqa: BLE001
+            print(f"FAIL  {raw_path}: could not read JSON ({e})", file=sys.stderr)
+            has_errors = True
+            continue
+
+        if isinstance(data, dict) and isinstance(data.get("items"), list):
+            item_errors = 0
+            for idx, item in enumerate(data["items"]):
+                try:
+                    if not isinstance(item, dict) or not isinstance(item.get("workout"), dict):
+                        raise TypeError("each item must be a dict with a 'workout' dict")
+                    date = item.get("date")
+                    if date is not None:
+                        if not isinstance(date, str):
+                            raise TypeError("date must be YYYY-MM-DD")
+                        datetime.strptime(date, "%Y-%m-%d")
+                    payload = make_payload(item["workout"])
+                    dur = format_duration(payload["estimatedDurationInSecs"])
+                    date_tag = f" [{date}]" if date else ""
+                    print(
+                        f"OK    {raw_path}#{idx}{date_tag}: {payload['workoutName']} "
+                        f"({payload['sportType']['sportTypeKey']}, ~{dur})"
+                    )
+                except Exception as e:  # noqa: BLE001
+                    print(f"FAIL  {raw_path}#{idx}: {e}", file=sys.stderr)
+                    item_errors += 1
+                    has_errors = True
+            if item_errors == 0:
+                print(f"VALID {raw_path}: {len(data['items'])} bulk workouts validated")
+        elif isinstance(data, dict):
+            try:
+                payload = make_payload(data)
+                dur = format_duration(payload["estimatedDurationInSecs"])
+                steps = len(payload["workoutSegments"][0]["workoutSteps"])
+                print(
+                    f"OK    {raw_path}: {payload['workoutName']} "
+                    f"({payload['sportType']['sportTypeKey']}, {steps} top-level steps, ~{dur})"
+                )
+            except Exception as e:  # noqa: BLE001
+                print(f"FAIL  {raw_path}: {e}", file=sys.stderr)
+                has_errors = True
+        else:
+            print(f"FAIL  {raw_path}: expected a JSON object", file=sys.stderr)
+            has_errors = True
+
+    return 1 if has_errors else 0
+
+
+def cli_zones(
+    distance: str,
+    time_str: str,
+    max_hr: int | None = None,
+    resting_hr: int | None = None,
+    as_json: bool = False,
+) -> int:
+    """Compute and print VDOT pace and optional HR zones to stdout."""
+    try:
+        result = compute_training_zones(
+            distance=distance,
+            time=time_str,
+            max_hr=max_hr,
+            resting_hr=resting_hr,
+        )
+    except ValueError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+    if as_json:
+        print(json.dumps(result, indent=2))
+        return 0
+
+    inp = result["input"]
+    print(f"open-garmin-coach Training Zones — {inp['distance']} in {inp['time']} (VDOT {result['vdot']})")
+    equiv = result["equivalent_races"]
+    print(
+        f"Equivalent Races:  5K {equiv['5k']}  |  10K {equiv['10k']}  |  "
+        f"Half {equiv['half']}  |  Marathon {equiv['marathon']}"
+    )
+    print("\nPace Zones (Garmin JSON uses min_per_km):")
+    for name, zone in result["pace_zones"].items():
+        print(
+            f"  {name.title():11s} {zone['pace_km']:16s}  ({zone['pace_mi']:16s})  "
+            f"json={zone['min_per_km_range']}"
+        )
+
+    if "hr_zones" in result:
+        hr = result["hr_zones"]
+        print(f"\nHeart Rate Zones ({hr['method']}, max={hr['max_hr']} bpm):")
+        for name, zone in hr["zones"].items():
+            lo, hi = zone["bpm_range"]
+            print(f"  {name:13s} {lo:>3d}–{hi:<3d} bpm  — {zone['description']}")
+
+    return 0
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     """Build the CLI argument parser for open-garmin-coach."""
     parser = argparse.ArgumentParser(
         prog="open-garmin-coach",
-        description="open-garmin-coach — Garmin Connect Workouts MCP Server",
+        description="open-garmin-coach — Garmin Connect Workouts MCP Server & CLI",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"open-garmin-coach {__version__}",
     )
     subparsers = parser.add_subparsers(dest="command")
 
@@ -628,6 +837,51 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Print a serialized GARTH_TOKEN string after login for cloud/headless use.",
     )
+
+    validate_parser = subparsers.add_parser(
+        "validate",
+        help="Validate workout or bulk-schedule JSON files locally without Garmin login.",
+    )
+    validate_parser.add_argument(
+        "files",
+        nargs="+",
+        help="One or more JSON files to validate against Garmin Connect payload rules.",
+    )
+
+    zones_parser = subparsers.add_parser(
+        "zones",
+        help="Calculate VDOT pace zones and optional heart-rate zones from a race time.",
+    )
+    zones_parser.add_argument(
+        "-d",
+        "--distance",
+        required=True,
+        help="Race distance (5k, 10k, 15k, half, marathon, 50k, or km value).",
+    )
+    zones_parser.add_argument(
+        "-t",
+        "--time",
+        required=True,
+        help="Race finish time in MM:SS or H:MM:SS format (e.g., 45:00 or 3:30:00).",
+    )
+    zones_parser.add_argument(
+        "--max-hr",
+        type=int,
+        default=None,
+        help="Optional max heart rate in bpm (100-240) to compute HR zones.",
+    )
+    zones_parser.add_argument(
+        "--resting-hr",
+        type=int,
+        default=None,
+        help="Optional resting heart rate in bpm for Karvonen HRR zones (requires --max-hr).",
+    )
+    zones_parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="Output machine-readable JSON.",
+    )
     return parser
 
 
@@ -638,6 +892,24 @@ def main(argv: list[str] | None = None):
 
     if args.command == "login":
         interactive_login(garth_home=args.garth_home, export_token=args.export_token)
+        return
+
+    if args.command == "validate":
+        exit_code = validate_workout_files(args.files)
+        if exit_code != 0:
+            sys.exit(exit_code)
+        return
+
+    if args.command == "zones":
+        exit_code = cli_zones(
+            distance=args.distance,
+            time_str=args.time,
+            max_hr=args.max_hr,
+            resting_hr=args.resting_hr,
+            as_json=args.as_json,
+        )
+        if exit_code != 0:
+            sys.exit(exit_code)
         return
 
     login()
