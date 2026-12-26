@@ -956,6 +956,21 @@ select.ogc-native-hidden {
   pointer-events: auto;
 }
 
+.empty-cal-banner {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  border: 1px dashed var(--accent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.empty-cal-banner strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+}
+
 .token-helper-box {
   padding: 11px 13px;
   border-radius: 13px;

@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Garmin Session Token Helper · Open Garmin Coach</title>
+  <title>Connect Garmin Guide · Open Garmin Coach</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="styles.css?v=20" />
 </head>
 <body>
   <header class="nav">
@@ -23,38 +23,45 @@
     </div>
   </header>
 
-  <main class="container" style="max-width:740px;padding-top:36px;padding-bottom:64px;">
-    <section class="panel-card" style="gap:18px;">
+  <main class="container" style="max-width:760px;padding-top:36px;padding-bottom:64px;">
+    <section class="panel-card" style="gap:20px;">
       <div>
-        <span class="eyebrow">10 Second Setup</span>
-        <h1 style="font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:38px;margin:10px 0 6px;">Generate Your Garmin Session Token</h1>
+        <span class="eyebrow">One Time Setup · 60 Seconds</span>
+        <h1 style="font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:38px;margin:10px 0 6px;">Connect Your Garmin Account</h1>
         <p class="muted" style="margin:0;">
-          If direct browser sign in is rate limited by Garmin, generate a portable session token once on your computer and paste it into the <strong>Session Token</strong> tab. Your token is saved on your device so you stay connected automatically.
+          Garmin blocks direct logins from cloud servers. Follow these 3 quick steps once on your computer — after you paste the code into Open Garmin Coach, it saves securely to your Google account and works automatically on your phone and every browser.
         </p>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:10px;">
-        <strong>Step 1 · Run this single command in Terminal (macOS / Linux) or PowerShell (Windows)</strong>
+        <strong>Step 1 · Open Terminal (Mac) or PowerShell (Windows) and paste ONE line</strong>
+        <div class="segmented" role="group" aria-label="Choose computer" style="align-self:flex-start;">
+          <button type="button" id="tg-os-mac" class="seg-btn active">Mac / Linux</button>
+          <button type="button" id="tg-os-win" class="seg-btn">Windows</button>
+        </div>
+        <p id="tg-os-hint" class="muted" style="font-size:13px;margin:0;">
+          On Mac: press <strong>⌘ + Space</strong>, type <strong>Terminal</strong>, press Enter. Paste the command below and press Enter:
+        </p>
         <div class="code-box" style="align-items:center;">
-          <pre id="tg-cmd" class="mono">uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach login --export-token</pre>
+          <pre id="tg-cmd" class="mono">curl -LsSf https://astral.sh/uv/install.sh | sh &amp;&amp; ~/.local/bin/uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach login --export-token</pre>
           <button id="tg-copy-uvx" class="btn btn-secondary btn-xs" type="button">Copy</button>
         </div>
-        <p class="muted" style="font-size:12.5px;margin:0;">
-          Don't have <code class="mono">uvx</code> yet? Install it in one line from <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;">astral.sh/uv</a>, or use <code class="mono">pipx run --spec git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach login --export-token</code>.
+        <p class="muted" style="font-size:12px;margin:0;">
+          This automatically installs the lightweight runner (<code class="mono">uv</code>) if you don't have it yet and launches the Garmin login prompt — nothing else to install.
         </p>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:6px;">
-        <strong>Step 2 · Sign in &amp; enter your Garmin MFA code</strong>
+        <strong>Step 2 · Type your Garmin email, password &amp; 6 digit code</strong>
         <p class="muted" style="font-size:13.5px;margin:0;">
-          Your password stays on your machine. After Garmin verifies your login, the terminal prints a long base64 string starting with <code class="mono">W3s...</code>.
+          Note: when typing your password in the terminal, characters stay invisible for privacy — just type it and press Enter. Once verified, it prints a long code starting with <code class="mono">W3s...</code>.
         </p>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:6px;">
-        <strong>Step 3 · Paste into Open Garmin Coach</strong>
+        <strong>Step 3 · Copy that code &amp; paste it into Workout Studio</strong>
         <p class="muted" style="font-size:13.5px;margin:0;">
-          Copy that string, return to <a href="workouts.html" style="color:var(--accent);font-weight:600;">Workout Studio → Connect Garmin → Session Token</a>, and paste it in. Keep "Remember Garmin on this device" checked so you don't have to paste it again.
+          Go back to <a href="workouts.html" style="color:var(--accent);font-weight:600;">Workout Studio → Connect Garmin</a>, paste the code, and click <strong>Connect &amp; Save to Google Account</strong>. You're all set on every device!
         </p>
       </div>
     </section>
@@ -63,8 +70,24 @@
   <script>
     const saved = localStorage.getItem("ogc-theme");
     document.documentElement.setAttribute("data-theme", saved || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+    const MAC_CMD = "curl -LsSf https://astral.sh/uv/install.sh | sh && ~/.local/bin/uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach login --export-token";
+    const WIN_CMD = 'powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"; uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach login --export-token';
+    const cmdEl = document.getElementById("tg-cmd");
+    const hintEl = document.getElementById("tg-os-hint");
+    document.getElementById("tg-os-mac").addEventListener("click", (e) => {
+      e.target.classList.add("active");
+      document.getElementById("tg-os-win").classList.remove("active");
+      cmdEl.textContent = MAC_CMD;
+      hintEl.innerHTML = "On Mac: press <strong>⌘ + Space</strong>, type <strong>Terminal</strong>, press Enter. Paste the command below and press Enter:";
+    });
+    document.getElementById("tg-os-win").addEventListener("click", (e) => {
+      e.target.classList.add("active");
+      document.getElementById("tg-os-mac").classList.remove("active");
+      cmdEl.textContent = WIN_CMD;
+      hintEl.innerHTML = "On Windows: click <strong>Start</strong>, type <strong>PowerShell</strong>, press Enter. Paste the command below and press Enter:";
+    });
     document.getElementById("tg-copy-uvx").addEventListener("click", async (e) => {
-      await navigator.clipboard.writeText(document.getElementById("tg-cmd").textContent.trim());
+      await navigator.clipboard.writeText(cmdEl.textContent.trim());
       e.target.textContent = "Copied ✓";
       setTimeout(() => (e.target.textContent = "Copy"), 1800);
     });

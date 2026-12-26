@@ -591,48 +591,45 @@
       const floatBl = document.querySelector(".float-bl");
       const maxFrame = Math.max(1, frames.length - 1);
 
-      // Angles for the 7 matched turntable frames (degrees)
-      const frameAngles = [-68, -38, -18, 0, 18, 38, 68];
+      // Choreographed smooth sweep starting at 0° Front (frame 3) -> right (6) -> across front (3) -> left (0)
+      const pathFrames = [3, 4, 5, 6, 5, 4, 3, 2, 1, 0];
+      const maxPath = pathFrames.length - 1;
 
-      let targetP = 0.5; // Start at clean 0° Front view (frame 3)
-      let currentP = 0.5;
+      let targetP = 0;
+      let currentP = 0;
       let dragOffset = 0;
       let isDragging = false;
       let lastX = 0;
 
       const applyTurntable = (p) => {
         const clamped = Math.max(0, Math.min(1, p));
-        const pos = clamped * maxFrame;
-        const lo = Math.floor(pos);
-        const hi = Math.min(maxFrame, lo + 1);
-        const frac = pos - lo;
+        const pathPos = clamped * maxPath;
+        const pLo = Math.floor(pathPos);
+        const pHi = Math.min(maxPath, pLo + 1);
+        const frac = pathPos - pLo;
+        const fLo = pathFrames[pLo];
+        const fHi = pathFrames[pHi];
 
-        // Smoothly cross-blend ONLY adjacent matched turntable frames
+        // Smoothly cross-blend adjacent matched photoreal turntable frames
         frames.forEach((el, i) => {
           let op = 0;
-          if (i === lo && i === hi) op = 1;
-          else if (i === lo) op = 1 - frac;
-          else if (i === hi) op = frac;
+          if (i === fLo && i === fHi) op = 1;
+          else if (i === fLo) op = 1 - frac;
+          else if (i === fHi) op = frac;
           el.style.opacity = op.toFixed(3);
-          el.classList.toggle("active", i === Math.round(pos));
+          el.classList.toggle("active", op > 0.5);
         });
 
-        // Perspective-matched AMOLED face overlay inside the titanium bezel
+        // Keep live AMOLED canvas dead-center at 0° Front (frame 3) and fade smoothly as watch turns (like raise-to-wake)
         if (faceCanvas) {
-          const deg = frameAngles[lo] * (1 - frac) + frameAngles[hi] * frac;
-          const rad = (deg * Math.PI) / 180;
-          const shiftX = Math.sin(rad) * 24;
-          const scaleX = Math.max(0.42, Math.cos(rad));
-          const faceOp = Math.max(0, 1 - Math.abs(deg) / 74);
+          const distFromFront = Math.abs((fLo * (1 - frac) + fHi * frac) - 3);
+          const faceOp = Math.max(0, 1 - distFromFront * 1.15);
           faceCanvas.style.opacity = faceOp.toFixed(3);
-          faceCanvas.style.transform = `translate(calc(-50% + ${shiftX.toFixed(1)}px), -50.4%) perspective(540px) rotateY(${(deg * 0.78).toFixed(1)}deg) scaleX(${scaleX.toFixed(3)})`;
+          faceCanvas.style.transform = "translate(-50%, -50.4%)";
         }
 
-        const pillIdx = Math.min(pills.length - 1, Math.round(clamped * (pills.length - 1)));
         const stepIdx = Math.min(steps.length - 1, Math.round(clamped * (steps.length - 1)));
-        pills.forEach((el) => el.classList.toggle("active", Number(el.dataset.goto) === pillIdx));
         steps.forEach((el) => el.classList.toggle("active", Number(el.dataset.step) === stepIdx));
-        if (fillBar) fillBar.style.width = `${(clamped * 100).toFixed(1)}%`;
 
         if (floatTl) floatTl.style.transform = `translate3d(0, ${(Math.sin(clamped * Math.PI * 2) * -12).toFixed(1)}px, 0)`;
         if (floatTr) floatTr.style.transform = `translate3d(0, ${(Math.cos(clamped * Math.PI * 2) * 12).toFixed(1)}px, 0)`;
@@ -909,11 +906,15 @@
           $("w-cal-title").textContent = first.toLocaleDateString(undefined, { month: "long", year: "numeric" });
         }
 
-        // Visible summary
+        // Visible summary & empty-calendar state
         const visibleSet = new Set(dates.map(isoDate));
         const visEntries = st.entries.filter((e) => visibleSet.has(e.date));
         const totalMin = visEntries.reduce((acc, e) => acc + estimateWorkoutMinutes(e.workout), 0);
         $("w-cal-summary").textContent = `${visEntries.length} runs · ${Math.floor(totalMin / 60)}h ${totalMin % 60}m`;
+        const isEmpty = st.entries.length === 0 && (st.garminItems || []).length === 0;
+        if ($("w-empty-banner")) $("w-empty-banner").classList.toggle("hidden", !isEmpty);
+        const hasUpcoming = st.entries.some((e) => e.date >= todayIso);
+        if ($("w-clear-upcoming")) $("w-clear-upcoming").classList.toggle("hidden", !hasUpcoming);
 
         const garminByDate = {};
         for (const g of st.garminItems || []) (garminByDate[g.date] ||= []).push(g);
@@ -1481,46 +1482,76 @@
         st.weeks = Number(e.target.value);
         $("w-weeks-val").textContent = `${st.weeks} wk${st.weeks > 1 ? "s" : ""}`;
       });
+      $("w-clear-upcoming")?.addEventListener("click", async () => {
+        const todayIso = isoDate(new Date());
+        const upcoming = st.entries.filter((e) => e.date >= todayIso);
+        if (!upcoming.length) return;
+        const choice = await askConflictChoice({
+          title: `Clear ${upcoming.length} upcoming planned run${upcoming.length === 1 ? "" : "s"}?`,
+          desc: "This removes planned workouts from today onward. Your past runs and synced Garmin activities stay untouched.",
+          options: [
+            {
+              value: "clear",
+              label: `Yes, remove ${upcoming.length} upcoming run${upcoming.length === 1 ? "" : "s"}`,
+              detail: "Gives you a clean slate to generate or build a fresh block.",
+            },
+          ],
+        });
+        if (choice !== "clear") return;
+        const ids = upcoming.map((e) => e.id);
+        st.entries = st.entries.filter((e) => !ids.includes(e.id));
+        if (ids.includes(st.selectedId)) {
+          st.selectedId = null;
+          st.draft = null;
+        }
+        renderCalendar();
+        renderBuilder();
+        if (window.OGCFirebase?.auth?.currentUser) {
+          await Promise.all(ids.map((id) => window.OGCFirebase.deleteWorkout(id).catch(() => {})));
+        }
+        showToast(`Cleared ${ids.length} upcoming runs ✓`);
+      });
+
       $("w-generate-btn").addEventListener("click", async () => {
+        const todayIso = isoDate(new Date());
         let candidate = buildMultiWeekEntries();
+        const existingUpcoming = st.entries.filter((e) => e.date >= todayIso);
         const candidateDates = new Set(candidate.map((c) => c.date));
-        const overlappingPlanned = st.entries.filter((e) => candidateDates.has(e.date));
         const overlappingGarmin = (st.garminItems || []).filter((g) => candidateDates.has(g.date));
-        const overlapCount = overlappingPlanned.length + overlappingGarmin.length;
+        const hasExisting = existingUpcoming.length > 0 || overlappingGarmin.length > 0;
 
         let toAdd = candidate;
         let toDeleteIds = [];
 
-        if (overlapCount > 0) {
-          // Compute Monday after last existing workout
+        if (hasExisting) {
           const allDates = [
             ...st.entries.map((e) => e.date),
             ...(st.garminItems || []).map((g) => g.date),
           ].sort();
-          const lastIso = allDates[allDates.length - 1] || isoDate(new Date());
+          const lastIso = allDates[allDates.length - 1] || todayIso;
           const lastDate = new Date(`${lastIso}T12:00:00`);
           const daysUntilMon = (8 - ((lastDate.getDay() + 6) % 7 + 1)) % 7 || 7;
           const nextMon = new Date(lastDate.getFullYear(), lastDate.getMonth(), lastDate.getDate() + daysUntilMon);
           const nextMonIso = isoDate(nextMon);
 
           const choice = await askConflictChoice({
-            title: "You already have sessions planned",
-            desc: `${overlapCount} existing session${overlapCount > 1 ? "s" : ""} overlap this ${st.weeks} week window. How should we place the new block?`,
+            title: "You already have runs lined up",
+            desc: `There ${existingUpcoming.length === 1 ? "is" : "are"} ${existingUpcoming.length} upcoming planned run${existingUpcoming.length === 1 ? "" : "s"} on your calendar. How do you want to add this ${st.weeks} week block?`,
             options: [
               {
-                value: "fill",
-                label: "Fill open days only",
-                detail: "Keeps every existing planned and Garmin session untouched — skips busy days.",
+                value: "replace_ahead",
+                label: "Replace upcoming runs",
+                detail: `Removes ${existingUpcoming.length} upcoming planned run${existingUpcoming.length === 1 ? "" : "s"} and places this fresh ${st.weeks} week plan cleanly.`,
               },
               {
                 value: "after",
-                label: `Start after current plan (${nextMonIso})`,
-                detail: `Schedules the new ${st.weeks} week block starting the Monday after your last workout.`,
+                label: `Club onto the end of your plan (starts ${nextMonIso})`,
+                detail: `Keeps everything you already have and starts this new ${st.weeks} week block right after your last scheduled run.`,
               },
               {
-                value: "replace",
-                label: "Replace overlapping planned workouts",
-                detail: `Replaces ${overlappingPlanned.length} overlapping planned workout${overlappingPlanned.length === 1 ? "" : "s"} with the new block.`,
+                value: "fill",
+                label: "Fill open days only",
+                detail: "Keeps every existing planned and Garmin run untouched and skips busy days.",
               },
             ],
           });
@@ -1537,8 +1568,8 @@
             toAdd = buildMultiWeekEntries(nextMon);
             st.entries = [...st.entries, ...toAdd];
             st.cursor = nextMon;
-          } else if (choice === "replace") {
-            toDeleteIds = overlappingPlanned.map((e) => e.id);
+          } else if (choice === "replace_ahead") {
+            toDeleteIds = existingUpcoming.map((e) => e.id);
             st.entries = [...st.entries.filter((e) => !toDeleteIds.includes(e.id)), ...toAdd];
           }
         } else {
@@ -1560,12 +1591,12 @@
             if (toAdd.length) {
               await Promise.all(toAdd.map((entry) => window.OGCFirebase.saveWorkout(entry)));
             }
-            showToast(`Added ${toAdd.length} workouts to your calendar ✓`);
+            showToast(`Scheduled ${toAdd.length} workouts ✓`);
           } catch (err) {
             handleAuthUiError(err);
           }
         } else {
-          showToast(`Added ${toAdd.length} workouts across ${st.weeks} weeks`);
+          showToast(`Generated ${toAdd.length} workouts across ${st.weeks} weeks`);
         }
       });
 
@@ -2136,10 +2167,33 @@
           }
         });
 
+        const MAC_CMD =
+          "curl -LsSf https://astral.sh/uv/install.sh | sh && ~/.local/bin/uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach login --export-token";
+        const WIN_CMD =
+          'powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"; uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach login --export-token';
+
+        $("gm-os-mac")?.addEventListener("click", () => {
+          $("gm-os-mac").classList.add("active");
+          $("gm-os-win").classList.remove("active");
+          if ($("gm-setup-cmd")) $("gm-setup-cmd").textContent = MAC_CMD;
+          if ($("gm-os-hint")) {
+            $("gm-os-hint").innerHTML =
+              "On Mac: press <strong>⌘ + Space</strong>, type <strong>Terminal</strong>, press Enter, then paste this line &amp; press Enter:";
+          }
+        });
+        $("gm-os-win")?.addEventListener("click", () => {
+          $("gm-os-win").classList.add("active");
+          $("gm-os-mac").classList.remove("active");
+          if ($("gm-setup-cmd")) $("gm-setup-cmd").textContent = WIN_CMD;
+          if ($("gm-os-hint")) {
+            $("gm-os-hint").innerHTML =
+              "On Windows: click <strong>Start</strong>, type <strong>PowerShell</strong>, press Enter, then paste this line &amp; press Enter:";
+          }
+        });
+
         $("gm-copy-uvx-inline")?.addEventListener("click", async (ev) => {
-          await navigator.clipboard.writeText(
-            "uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach login --export-token"
-          );
+          const cmd = $("gm-setup-cmd")?.textContent?.trim() || MAC_CMD;
+          await navigator.clipboard.writeText(cmd);
           ev.target.textContent = "Copied ✓";
           setTimeout(() => (ev.target.textContent = "Copy"), 1800);
         });
@@ -2187,8 +2241,7 @@
         }
       });
 
-      // Init preview state (for visitors before sign in; replaced by Firestore data once signed in)
-      generateMultiWeek();
+      // Start with a clean empty calendar until user generates a block, adds a run, or signs in to load saved workouts
       renderTemplates();
       renderCalendar();
       renderBuilder();
