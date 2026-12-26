@@ -2123,9 +2123,45 @@
       const syncCoachContextSafe = () => {
         if (typeof window._ogcRenderCoachCtx === "function") window._ogcRenderCoachCtx();
       };
+
+      const buildPrefsPayload = () => {
+        const commText = ($("p-commitments")?.value || "").trim();
+        return {
+          units: st.unit,
+          philosophy: st.phil,
+          distance: st.dist,
+          goalTime: st.time,
+          runsPerWeek: st.days,
+          longRunDay: st.longDay,
+          longRunMaxMin: Number($("p-long-max")?.value) || 120,
+          easyCapMin: Number($("p-easy-cap")?.value) || 45,
+          easyHrCap: Number($("p-easy-hr")?.value) || 0,
+          commitments: [{ label: commText, blockWeeks: st.weeks }],
+          races: ($("p-race-date")?.value || "") ? [{ date: $("p-race-date").value, priority: "A", distance: st.dist }] : [],
+        };
+      };
+
+      let _prefSaveTimer = null;
+      const autoSavePreferences = () => {
+        try {
+          localStorage.setItem("ogc-setup-prefs", JSON.stringify({
+            unit: st.unit, phil: st.phil, dist: st.dist, time: st.time,
+            days: st.days, longDay: st.longDay, weeks: st.weeks,
+          }));
+        } catch {
+          // ignore
+        }
+        if (!window.OGCFirebase?.auth?.currentUser) return;
+        clearTimeout(_prefSaveTimer);
+        _prefSaveTimer = setTimeout(() => {
+          window.OGCFirebase.savePreferences(buildPrefsPayload()).catch(() => {});
+        }, 550);
+      };
+
       $("w-phil").addEventListener("change", (e) => {
         st.phil = e.target.value;
         syncCoachContextSafe();
+        autoSavePreferences();
       });
       $("w-dist").addEventListener("change", (e) => {
         st.dist = e.target.value;
@@ -2134,28 +2170,34 @@
         renderTemplates();
         renderBuilder();
         syncCoachContextSafe();
+        autoSavePreferences();
       });
       $("w-time").addEventListener("input", (e) => {
         st.time = e.target.value;
         syncCoachContextSafe();
+        autoSavePreferences();
       });
       $("w-time").addEventListener("change", (e) => {
         st.time = e.target.value;
         renderTemplates();
         renderBuilder();
         syncCoachContextSafe();
+        autoSavePreferences();
       });
       $("w-days").addEventListener("change", (e) => {
         st.days = Number(e.target.value);
         syncCoachContextSafe();
+        autoSavePreferences();
       });
       $("w-long-day").addEventListener("change", (e) => {
         st.longDay = Number(e.target.value);
         syncCoachContextSafe();
+        autoSavePreferences();
       });
       $("w-weeks").addEventListener("input", (e) => {
         st.weeks = Number(e.target.value);
         $("w-weeks-val").textContent = `${st.weeks} wk${st.weeks > 1 ? "s" : ""}`;
+        autoSavePreferences();
       });
       // ---------------- BULK REMOVE SELECT MODE ----------------
       $("w-bulk-remove-btn")?.addEventListener("click", () => {
@@ -2513,12 +2555,16 @@
         $("w-unit-km").classList.add("active");
         $("w-unit-mi").classList.remove("active");
         renderBuilder();
+        syncCoachContextSafe();
+        autoSavePreferences();
       });
       $("w-unit-mi").addEventListener("click", () => {
         st.unit = "mi";
         $("w-unit-mi").classList.add("active");
         $("w-unit-km").classList.remove("active");
         renderBuilder();
+        syncCoachContextSafe();
+        autoSavePreferences();
       });
 
       $("w-cal-prev").addEventListener("click", () => {
@@ -3560,11 +3606,20 @@
             st.time = p.goalTime || st.time;
             st.days = p.runsPerWeek || st.days;
             st.longDay = p.longRunDay ?? st.longDay;
+            const savedWeeks = Number(p.commitments?.[0]?.blockWeeks);
+            if (savedWeeks >= 1 && savedWeeks <= 16) st.weeks = savedWeeks;
+
             if ($("w-phil")) $("w-phil").value = st.phil;
             if ($("w-dist")) $("w-dist").value = st.dist;
             if ($("w-time")) $("w-time").value = st.time;
             if ($("w-days")) $("w-days").value = String(st.days);
             if ($("w-long-day")) $("w-long-day").value = String(st.longDay);
+            if ($("w-weeks")) $("w-weeks").value = String(st.weeks);
+            if ($("w-weeks-val")) $("w-weeks-val").textContent = `${st.weeks} wk${st.weeks > 1 ? "s" : ""}`;
+            if ($("w-unit-km") && $("w-unit-mi")) {
+              $("w-unit-km").classList.toggle("active", st.unit !== "mi");
+              $("w-unit-mi").classList.toggle("active", st.unit === "mi");
+            }
             if ($("p-long-max")) $("p-long-max").value = String(p.longRunMaxMin || 120);
             if ($("p-easy-cap")) $("p-easy-cap").value = String(p.easyCapMin || 45);
             if ($("p-easy-hr")) $("p-easy-hr").value = String(p.easyHrCap || 0);
@@ -3573,6 +3628,7 @@
             syncAllCustomSelects();
             renderTemplates();
             renderBuilder();
+            syncCoachContextSafe();
           },
         });
       };
