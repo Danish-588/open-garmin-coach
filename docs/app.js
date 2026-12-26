@@ -19,7 +19,10 @@
         "Adjusts paces upward only after proving fitness in a race or time trial.",
       ],
       signature: "4x6 min at Threshold (60s jog rest) · 10m Warmup & Cooldown",
-      source: { label: "Daniels' Running Formula · VDOT", url: "https://vdoto2.com/" },
+      sources: [
+        { label: "VDOT Official Plans", url: "https://vdoto2.com/" },
+        { label: "VDOT Guide", url: "https://fellrnr.com/wiki/Jack_Daniels" },
+      ],
     },
     pfitzinger: {
       id: "pfitzinger",
@@ -34,7 +37,10 @@
         "Structured mesocycles progress cleanly from endurance to race specific sharpening.",
       ],
       signature: "Long Run with final 25% at Marathon Pace",
-      source: { label: "Advanced Marathoning · Pfitzinger", url: "https://pfitzinger.com/" },
+      sources: [
+        { label: "Advanced Marathoning Book", url: "https://us.humankinetics.com/products/advanced-marathoning-4th-edition" },
+        { label: "Method Breakdown", url: "https://magic.training/en/blog/daniels-vs-pfitzinger-vs-hansons-marathon-plans" },
+      ],
     },
     higdon: {
       id: "higdon",
@@ -49,7 +55,10 @@
         "Pairs naturally with one or two cross training or strength days each week.",
       ],
       signature: "Steady conversational weekend long run + 3 easy midweek runs",
-      source: { label: "Hal Higdon Training Programs", url: "https://www.halhigdon.com/" },
+      sources: [
+        { label: "Hal Higdon Plans", url: "https://www.halhigdon.com/training/" },
+        { label: "Marathon Guide", url: "https://www.halhigdon.com/training/marathon-training/" },
+      ],
     },
     polarized: {
       id: "polarized",
@@ -64,7 +73,10 @@
         "Backed by elite endurance intensity distribution research across running, cycling, and skiing.",
       ],
       signature: "5x3 min at 5K effort (2m easy jog) surrounded by Zone 2 easy days",
-      source: { label: "80/20 Endurance", url: "https://www.8020endurance.com/" },
+      sources: [
+        { label: "80/20 Official Plans", url: "https://www.8020endurance.com/training-plans/running/marathon/" },
+        { label: "How 80/20 Works", url: "https://www.8020endurance.com/understanding-your-8020-run-plan/" },
+      ],
     },
     hansons: {
       id: "hansons",
@@ -79,7 +91,10 @@
         "Dedicated weekly goal pace tempo locks in race rhythm and fueling habits.",
       ],
       signature: "10 to 13 km steady Marathon Pace Tempo inside a 6 day rhythm",
-      source: { label: "Hansons Marathon Method", url: "https://hansons-running.com/" },
+      sources: [
+        { label: "Luke Humphrey Plans", url: "https://lukehumphreyrunning.com/training-plans/" },
+        { label: "Hansons Articles", url: "https://lukehumphreyrunning.com/" },
+      ],
     },
     norwegian: {
       id: "norwegian",
@@ -94,7 +109,10 @@
         "Allows two to three quality sessions per week while feeling surprisingly fresh.",
       ],
       signature: "5x6 min at Subthreshold (60s float) · Strictly controlled",
-      source: { label: "Marius Bakken · The Norwegian Model", url: "https://www.mariusbakken.com/the-norwegian-model.html" },
+      sources: [
+        { label: "Norwegian Singles Guide", url: "https://norwegiansingles.run/" },
+        { label: "Method Breakdown", url: "https://marathonhandbook.com/norwegian-singles-training/" },
+      ],
     },
     trail: {
       id: "trail",
@@ -109,7 +127,10 @@
         "Rehearses nutrition (60g+ carbs/hr), hydration, and gear on long weekend outings.",
       ],
       signature: "6x3 min Sustained Uphill Climbs (jog down) + Weekend endurance",
-      source: { label: "CTS Ultrarunning & Trail Training", url: "https://trainright.com/ultrarunning/" },
+      sources: [
+        { label: "CTS Ultrarunning", url: "https://trainright.com/ultrarunning/" },
+        { label: "Ultra Planning Guide", url: "https://trainright.com/ultrarunning-long-range-plan-3-steps/" },
+      ],
     },
   };
 
@@ -1293,12 +1314,29 @@
       const renderConsistencyHeatmap = () => {
         const hmGrid = $("w-heatmap-grid");
         const hmMeta = $("w-heatmap-meta");
+        const hmMonths = $("w-heatmap-months");
         if (!hmGrid) return;
         const today = new Date();
         today.setHours(12, 0, 0, 0);
         const dow = (today.getDay() + 6) % 7; // 0=Mon..6=Sun
         const endSun = new Date(today.getFullYear(), today.getMonth(), today.getDate() + (6 - dow));
         const startMon = new Date(endSun.getFullYear(), endSun.getMonth(), endSun.getDate() - 111); // 16 weeks = 112 days
+
+        if (hmMonths) {
+          const monthLabels = [];
+          let lastM = -1;
+          for (let w = 0; w < 16; w++) {
+            const colDate = new Date(startMon.getFullYear(), startMon.getMonth(), startMon.getDate() + w * 7);
+            const m = colDate.getMonth();
+            if (m !== lastM) {
+              monthLabels.push(`<span>${colDate.toLocaleDateString(undefined, { month: "short" })}</span>`);
+              lastM = m;
+            } else {
+              monthLabels.push("<span></span>");
+            }
+          }
+          hmMonths.innerHTML = monthLabels.join("");
+        }
 
         const doneByDate = {};
         const planByDate = {};
@@ -1339,7 +1377,7 @@
         }
         hmGrid.innerHTML = cells.join("");
         if (hmMeta) {
-          hmMeta.textContent = `${activeDays} active · ${plannedDays} planned (16 wks)`;
+          hmMeta.textContent = `${activeDays} active · ${plannedDays} planned`;
         }
       };
 
@@ -3181,11 +3219,20 @@
 
       const renderPhilosophies = () => {
         $("l-phil-grid").innerHTML = Object.values(PHILOSOPHIES)
-          .map(
-            (p) => `<article class="phil-card">
-              <div>
-                <span class="phil-meta">${esc(p.bestFor)}</span>
+          .map((p) => {
+            const srcs = Array.isArray(p.sources) ? p.sources.slice(0, 2) : [];
+            const srcHtml = srcs.length
+              ? `<div class="phil-sources">${srcs
+                  .map(
+                    (s) =>
+                      `<a class="phil-source-link" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)} ↗</a>`
+                  )
+                  .join("")}</div>`
+              : "";
+            return `<article class="phil-card">
+              <div class="phil-card-head">
                 <h3>${esc(p.name)}</h3>
+                <span class="phil-sub">${esc(p.bestFor)}</span>
               </div>
               <div class="phil-suggested">
                 ${(p.suggested || []).map((tag) => `<span class="phil-tag mono">${esc(tag)}</span>`).join("")}
@@ -3202,10 +3249,10 @@
               <div class="phil-sig"><strong>Signature:</strong> ${esc(p.signature)}</div>
               <div class="phil-links">
                 <a class="pathway-link" href="workouts.html?phil=${encodeURIComponent(p.id)}">Build a block with ${esc(p.name)} →</a>
-                ${p.source ? `<a class="phil-source-link" href="${esc(p.source.url)}" target="_blank" rel="noopener noreferrer">${esc(p.source.label)} ↗</a>` : ""}
+                ${srcHtml}
               </div>
-            </article>`
-          )
+            </article>`;
+          })
           .join("");
       };
 

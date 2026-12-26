@@ -15,6 +15,8 @@ const DOCS_DIR = path.join(__dirname, "docs");
 // Per-user in-memory Garmin session cache keyed by verified Firebase UID
 const garminSessions = new Map();
 const pendingMfaMap = new Map();
+const inFlightRestores = new Map();
+const restoreCooldowns = new Map();
 
 // Initialize Firebase Admin SDK for verifying client ID tokens & persisting per-user Garmin tokens in Firestore
 let firebaseConfig = {};
@@ -59,24 +61,51 @@ async function deletePersistedGarminToken(uid) {
   }
 }
 
+function attachSessionHooks(uid, session) {
+  session.onTokenRefreshed = (s) => persistGarminToken(uid, s);
+  return session;
+}
+
 async function getOrRestoreGarminSession(uid) {
   const cached = garminSessions.get(uid);
   if (cached) return cached;
   if (!adminDb || !uid) return null;
-  try {
-    const snap = await adminDb.collection("garmin_tokens").doc(uid).get();
-    if (!snap.exists) return null;
-    const raw = snap.data()?.garthToken;
-    if (!raw) return null;
-    const tokens = await garminBridge.importGarthToken(raw);
-    const session = { ...tokens, connectedAt: Date.now() };
-    session.profile = await garminBridge.fetchGarminProfile(session);
-    garminSessions.set(uid, session);
-    return session;
-  } catch (err) {
-    console.warn("Could not restore persisted Garmin token:", err?.message || err);
-    return null;
-  }
+  if ((restoreCooldowns.get(uid) || 0) > Date.now()) return null;
+  if (inFlightRestores.has(uid)) return inFlightRestores.get(uid);
+
+  const task = (async () => {
+    try {
+      const snap = await adminDb.collection("garmin_tokens").doc(uid).get();
+      if (!snap.exists) return null;
+      const raw = snap.data()?.garthToken;
+      if (!raw) return null;
+      const tokens = await garminBridge.importGarthToken(raw);
+      const session = attachSessionHooks(uid, {
+        oauth1: tokens.oauth1,
+        oauth2: tokens.oauth2,
+        connectedAt: Date.now(),
+      });
+      if (tokens.refreshed) {
+        await persistGarminToken(uid, session);
+      }
+      session.profile = await garminBridge.fetchGarminProfile(session);
+      garminSessions.set(uid, session);
+      restoreCooldowns.delete(uid);
+      return session;
+    } catch (err) {
+      const msg = err?.message || String(err);
+      console.warn("Could not restore persisted Garmin token:", msg);
+      if (msg.includes("429")) {
+        restoreCooldowns.set(uid, Date.now() + 30000);
+      }
+      return null;
+    } finally {
+      inFlightRestores.delete(uid);
+    }
+  })();
+
+  inFlightRestores.set(uid, task);
+  return task;
 }
 
 app.use(express.json({ limit: "1mb" }));
@@ -286,8 +315,13 @@ app.post("/api/garmin/import-token", requireFirebaseUser, async (req, res) => {
   try {
     const rawToken = String(req.body?.token || "").trim();
     if (!rawToken) return res.status(400).json({ error: "Paste your GARTH_TOKEN string first." });
+    restoreCooldowns.delete(req.user.uid);
     const tokens = await garminBridge.importGarthToken(rawToken);
-    const session = { ...tokens, connectedAt: Date.now() };
+    const session = attachSessionHooks(req.user.uid, {
+      oauth1: tokens.oauth1,
+      oauth2: tokens.oauth2,
+      connectedAt: Date.now(),
+    });
     session.profile = await garminBridge.fetchGarminProfile(session);
     garminSessions.set(req.user.uid, session);
     pendingMfaMap.delete(req.user.uid);
@@ -301,6 +335,7 @@ app.post("/api/garmin/import-token", requireFirebaseUser, async (req, res) => {
 app.post("/api/garmin/disconnect", requireFirebaseUser, async (req, res) => {
   garminSessions.delete(req.user.uid);
   pendingMfaMap.delete(req.user.uid);
+  restoreCooldowns.delete(req.user.uid);
   await deletePersistedGarminToken(req.user.uid);
   return res.json({ ok: true });
 });

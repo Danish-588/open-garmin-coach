@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=23" />
+  <link rel="stylesheet" href="styles.css?v=24" />
 </head>
 <body data-page="learn">
   <header class="nav">
@@ -44,16 +44,25 @@
 
     <!-- 7 TRAINING PHILOSOPHIES -->
     <section id="philosophies">
-      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
-        <h2 class="serif" style="font-size:34px;">7 Training Philosophies</h2>
-        <span class="muted" style="font-size:13px;">Original educational summaries. Pick any framework to load it in the Workout Studio.</span>
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">Coaching Frameworks</span>
+          <h2>7 Training Philosophies</h2>
+        </div>
+        <p class="section-sub">Original summaries with links to official plans and deeper guides. Pick any framework to load it in the Workout Studio.</p>
       </div>
       <div id="l-phil-grid" class="phil-grid"></div>
     </section>
 
     <!-- INTERACTIVE CALCULATORS -->
     <section id="calculators">
-      <h2 class="serif" style="font-size:34px;margin-bottom:16px;">Pace, Heart Rate &amp; Race Calculators</h2>
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">Training Tools</span>
+          <h2>Pace, Heart Rate &amp; Race Calculators</h2>
+        </div>
+        <p class="section-sub">Dial in your VDOT training paces, heart rate bands, and race day split strategy.</p>
+      </div>
       <div class="calc-grid">
         <div class="panel-card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -131,9 +140,12 @@
 
     <!-- RUNNING FUNDAMENTALS -->
     <section id="fundamentals">
-      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
-        <h2 class="serif" style="font-size:34px;">Running Fundamentals</h2>
-        <span class="muted" style="font-size:13px;">The physiology behind every workout Open Garmin Coach builds.</span>
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">Core Principles</span>
+          <h2>Running Fundamentals</h2>
+        </div>
+        <p class="section-sub">The physiology behind every workout Open Garmin Coach builds.</p>
       </div>
       <div class="fundamentals-grid">
         <article class="guide-card">
@@ -198,7 +210,7 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=23"></script>
-  <script defer src="app.js?v=23"></script>
+  <script type="module" src="firebase-client.js?v=24"></script>
+  <script defer src="app.js?v=24"></script>
 </body>
 </html>

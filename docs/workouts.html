@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=23" />
+  <link rel="stylesheet" href="styles.css?v=24" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -167,10 +167,29 @@
         <!-- 16 WEEK RUNNING CONSISTENCY HEATMAP -->
         <div class="heatmap-wrap" aria-label="16 week running consistency">
           <div class="heatmap-head">
-            <span style="font-size:12px;font-weight:600;">16 Week Consistency</span>
-            <span id="w-heatmap-meta" class="mono muted" style="font-size:11.5px;">0 runs logged</span>
+            <div class="heatmap-title-group">
+              <span class="heatmap-title">16 Week Consistency</span>
+              <span id="w-heatmap-meta" class="mono muted" style="font-size:11px;">0 active · 0 planned</span>
+            </div>
+            <div class="heatmap-legend" aria-hidden="true">
+              <span>Less</span>
+              <i class="hm-swatch"></i>
+              <i class="hm-swatch lvl-1"></i>
+              <i class="hm-swatch lvl-2"></i>
+              <i class="hm-swatch lvl-3"></i>
+              <span>More</span>
+              <span style="margin-left:6px;"><i class="hm-swatch lvl-plan" style="vertical-align:-1px;margin-right:3px;"></i>Planned</span>
+            </div>
           </div>
-          <div id="w-heatmap-grid" class="heatmap-grid"></div>
+          <div class="heatmap-scroll">
+            <div class="heatmap-inner">
+              <div id="w-heatmap-months" class="heatmap-months mono" aria-hidden="true"></div>
+              <div class="heatmap-days mono" aria-hidden="true">
+                <span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span></span>
+              </div>
+              <div id="w-heatmap-grid" class="heatmap-grid"></div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -456,7 +475,7 @@ cooldown 10m @ easy"></textarea>
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=23"></script>
-  <script defer src="app.js?v=23"></script>
+  <script type="module" src="firebase-client.js?v=24"></script>
+  <script defer src="app.js?v=24"></script>
 </body>
 </html>

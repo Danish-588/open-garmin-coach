@@ -165,7 +165,7 @@ async function exchangeTicketForTokens(ticket, domain = "garmin.com") {
   return { oauth1, oauth2 };
 }
 
-async function exchangeOAuth1ForOAuth2(oauth1) {
+async function exchangeOAuth1ForOAuth2(oauth1, attempt = 1) {
   const consumer = await getOAuthConsumer();
   const domain = oauth1.domain || "garmin.com";
   const url = `https://connectapi.${domain}/oauth-service/oauth/exchange/user/2.0`;
@@ -189,6 +189,15 @@ async function exchangeOAuth1ForOAuth2(oauth1) {
     },
     body: new URLSearchParams(extraParams).toString(),
   });
+  if (resp.status === 429 && attempt < 2) {
+    await new Promise((r) => setTimeout(r, 1500 + Math.floor(Math.random() * 600)));
+    return exchangeOAuth1ForOAuth2(oauth1, attempt + 1);
+  }
+  if (resp.status === 429) {
+    throw new Error(
+      "Garmin temporarily rate-limited cloud token refresh (HTTP 429). Wait 2 minutes or paste a fresh token from open-garmin-coach login --export-token."
+    );
+  }
   if (!resp.ok) throw new Error(`Garmin OAuth2 exchange failed (HTTP ${resp.status}).`);
   const token = await resp.json();
   const now = Math.floor(Date.now() / 1000);
@@ -313,19 +322,38 @@ async function importGarthToken(rawToken) {
   }
   const oauth1 = decoded[0];
   let oauth2 = decoded[1];
+  let refreshed = false;
   const now = Math.floor(Date.now() / 1000);
-  if (!oauth2?.access_token || !oauth2?.expires_at || oauth2.expires_at < now + 120) {
+  if (!oauth2?.access_token || !oauth2?.expires_at || oauth2.expires_at < now + 60) {
     oauth2 = await exchangeOAuth1ForOAuth2(oauth1);
+    refreshed = true;
   }
-  return { oauth1, oauth2 };
+  return { oauth1, oauth2, refreshed };
 }
 
 async function ensureFreshOAuth2(session) {
   const now = Math.floor(Date.now() / 1000);
-  if (!session.oauth2?.access_token || (session.oauth2.expires_at || 0) < now + 120) {
-    session.oauth2 = await exchangeOAuth1ForOAuth2(session.oauth1);
+  if (session.oauth2?.access_token && (session.oauth2.expires_at || 0) >= now + 60) {
+    return session.oauth2.access_token;
   }
-  return session.oauth2.access_token;
+  if (!session._refreshPromise) {
+    session._refreshPromise = exchangeOAuth1ForOAuth2(session.oauth1)
+      .then(async (fresh) => {
+        session.oauth2 = fresh;
+        if (typeof session.onTokenRefreshed === "function") {
+          try {
+            await session.onTokenRefreshed(session);
+          } catch {
+            // non-fatal
+          }
+        }
+        return fresh.access_token;
+      })
+      .finally(() => {
+        session._refreshPromise = null;
+      });
+  }
+  return session._refreshPromise;
 }
 
 async function garminApi(session, apiPath, { method = "GET", body = null } = {}) {
