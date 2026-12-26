@@ -1604,6 +1604,7 @@
                 st.selectedId = null;
                 st.draft = {
                   id: `garmin-edit-${gwid}`,
+                  garminScheduleId: chip.dataset.gsid || null,
                   date: chip.dataset.gdate || isoDate(new Date()),
                   workout: data.workout,
                 };
@@ -1853,7 +1854,13 @@
           pill.textContent = isGarminEdit ? "✓ On Watch" : st.selectedId ? "Saved Draft" : "Unsaved";
         }
         $("b-duration-badge").textContent = `~${mins} min · ${(w.steps || []).length} blocks`;
-        $("b-delete-btn").classList.toggle("hidden", !st.selectedId);
+        const hasGarminSched = Boolean(st.draft?.garminScheduleId);
+        const delBtn = $("b-delete-btn");
+        if (delBtn) {
+          delBtn.classList.toggle("hidden", !st.selectedId && !hasGarminSched);
+          delBtn.textContent = hasGarminSched ? "Unschedule" : "Remove";
+          delBtn.title = hasGarminSched ? "Remove this scheduled workout from Garmin Connect" : "Remove draft from calendar";
+        }
         if ($("b-dup-btn")) $("b-dup-btn").classList.toggle("hidden", !st.draft);
 
         $("b-name").value = w.name || "";
@@ -3027,6 +3034,26 @@
       });
 
       $("b-delete-btn").addEventListener("click", async () => {
+        const gSid = st.draft?.garminScheduleId;
+        if (gSid) {
+          const btn = $("b-delete-btn");
+          btn.disabled = true;
+          btn.textContent = "Removing…";
+          try {
+            await garminAuthedFetch(`/api/garmin/schedule/${encodeURIComponent(gSid)}`, { method: "DELETE" });
+            st.garminItems = (st.garminItems || []).filter((g) => !(g.itemType === "workout" && String(g.garminId) === String(gSid)));
+            st.selectedId = st.entries[0]?.id || null;
+            st.draft = st.entries[0] ? JSON.parse(JSON.stringify(st.entries[0])) : null;
+            renderCalendar();
+            renderBuilder();
+            showToast("Unscheduled from Garmin Watch ✓");
+          } catch (err) {
+            showToast(err.message || "Could not unschedule Garmin workout");
+          } finally {
+            btn.disabled = false;
+          }
+          return;
+        }
         const targetId = st.selectedId;
         if (!targetId) return;
         try {
@@ -3464,6 +3491,12 @@
               date: st.draft.date || null,
             }),
           });
+          // If editing an already-scheduled Garmin workout, remove the old schedule slot so it doesn't duplicate
+          const oldGarminSid = st.draft?.garminScheduleId;
+          if (oldGarminSid) {
+            await garminAuthedFetch(`/api/garmin/schedule/${encodeURIComponent(oldGarminSid)}`, { method: "DELETE" }).catch(() => {});
+            st.draft.garminScheduleId = null;
+          }
           // Clean up local draft if this workout was a saved draft, so it doesn't duplicate the synced Garmin chip
           if (st.selectedId) {
             const oldId = st.selectedId;
