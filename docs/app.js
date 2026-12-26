@@ -3297,30 +3297,85 @@
         return data;
       };
 
-      const syncGarminCalendar = async () => {
+      const GARMIN_CACHE_KEY = "ogc-garmin-cache";
+      const GARMIN_CACHE_TTL_MS = 10 * 60 * 1000;
+
+      const saveGarminCache = () => {
+        const uid = window.OGCFirebase?.auth?.currentUser?.uid;
+        if (!uid) return;
+        try {
+          sessionStorage.setItem(
+            GARMIN_CACHE_KEY,
+            JSON.stringify({
+              uid,
+              connected: st.garminConnected,
+              profile: st.garminProfile,
+              items: st.garminItems || [],
+              savedAt: Date.now(),
+            })
+          );
+        } catch {
+          // ignore
+        }
+      };
+
+      const clearGarminCache = () => {
+        try {
+          sessionStorage.removeItem(GARMIN_CACHE_KEY);
+        } catch {
+          // ignore
+        }
+      };
+
+      const loadGarminCache = (uid) => {
+        if (!uid) return false;
+        try {
+          const raw = sessionStorage.getItem(GARMIN_CACHE_KEY);
+          if (!raw) return false;
+          const c = JSON.parse(raw);
+          if (!c || c.uid !== uid || Date.now() - (c.savedAt || 0) > GARMIN_CACHE_TTL_MS) return false;
+          st.garminConnected = Boolean(c.connected);
+          st.garminProfile = c.profile || null;
+          st.garminItems = Array.isArray(c.items) ? c.items : [];
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      const syncGarminCalendar = async ({ silent = false } = {}) => {
         if (!st.garminConnected) return;
         try {
           const y = st.cursor.getFullYear();
           const m = st.cursor.getMonth();
           const data = await garminAuthedFetch(`/api/garmin/calendar?year=${y}&month=${m}`);
           st.garminItems = Array.isArray(data.items) ? data.items : [];
+          saveGarminCache();
           renderCalendar();
-          showToast(`Synced ${st.garminItems.length} Garmin calendar items ✓`);
+          if (!silent) showToast(`Synced ${st.garminItems.length} Garmin calendar items ✓`);
         } catch (err) {
-          showToast(err.message || "Could not sync Garmin calendar");
+          if (!silent) showToast(err.message || "Could not sync Garmin calendar");
         }
       };
 
-      const checkGarminStatus = async () => {
-        if (!window.OGCFirebase?.auth?.currentUser) return;
+      const checkGarminStatus = async (forceRefresh = false) => {
+        const uid = window.OGCFirebase?.auth?.currentUser?.uid;
+        if (!uid) return;
         if (typeof window._ogcLoadCoachKey === "function") window._ogcLoadCoachKey();
+        if (!forceRefresh && loadGarminCache(uid)) {
+          renderGarminStatus();
+          renderCalendar();
+          if (typeof window._ogcRenderCoachCtx === "function") window._ogcRenderCoachCtx();
+          return;
+        }
         try {
           const data = await garminAuthedFetch("/api/garmin/status");
           st.garminConnected = Boolean(data.connected);
           st.garminProfile = data.profile || null;
+          saveGarminCache();
           renderGarminStatus();
           if (typeof window._ogcRenderCoachCtx === "function") window._ogcRenderCoachCtx();
-          if (st.garminConnected) syncGarminCalendar();
+          if (st.garminConnected) await syncGarminCalendar({ silent: true });
         } catch {
           // ignore silent check
         }
@@ -3336,9 +3391,9 @@
       if (garminModal) {
         $("garmin-connect-btn")?.addEventListener("click", openGarminModal);
         $("gp-manage-btn")?.addEventListener("click", openGarminModal);
-        $("gp-sync-cal-btn")?.addEventListener("click", syncGarminCalendar);
+        $("gp-sync-cal-btn")?.addEventListener("click", () => syncGarminCalendar({ silent: false }));
         $("gm-sync-now-btn")?.addEventListener("click", async () => {
-          await syncGarminCalendar();
+          await syncGarminCalendar({ silent: false });
           garminModal.classList.add("hidden");
         });
         $("close-garmin-modal")?.addEventListener("click", () => garminModal.classList.add("hidden"));
@@ -3448,10 +3503,11 @@
             $("gm-token-input").value = "";
             st.garminConnected = true;
             st.garminProfile = data.profile || null;
+            saveGarminCache();
             renderGarminStatus();
             garminModal.classList.add("hidden");
             showToast("Connected to Garmin Connect ✓");
-            await syncGarminCalendar();
+            await syncGarminCalendar({ silent: true });
           } catch (err) {
             handleAuthUiError(err);
             showGmError(err.message || "Could not import Garmin token.");
@@ -3577,6 +3633,7 @@
             updateAuthButton(user);
             if (user) checkGarminStatus();
             else {
+              clearGarminCache();
               st.garminConnected = false;
               st.garminProfile = null;
               st.garminItems = [];
