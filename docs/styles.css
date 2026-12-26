@@ -306,7 +306,7 @@ input[type="range"]::-moz-range-thumb {
   flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px;
 }
 .c-msg { padding: 10px 13px; border-radius: 14px; font-size: 13.5px; max-width: 92%; }
-.c-msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+.c-msg.user { align-self: flex-end; background: var(--ink); color: var(--bg); font-weight: 500; }
 .c-msg.assistant { align-self: flex-start; background: var(--surface-2); color: var(--ink); }
 
 /* Floating Glass Telemetry Callouts around Watch */
