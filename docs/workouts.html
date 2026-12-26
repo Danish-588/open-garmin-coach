@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=18" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -308,6 +308,20 @@
     </div>
   </div>
 
+  <!-- SCHEDULE CONFLICT & PLAN MERGE MODAL -->
+  <div id="conflict-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-head">
+        <div>
+          <h2 id="cf-title">Schedule Conflict</h2>
+          <p id="cf-desc" class="muted" style="font-size:13px;margin-top:4px;"></p>
+        </div>
+        <button id="close-conflict-modal" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div id="cf-actions" class="conflict-choices"></div>
+    </div>
+  </div>
+
   <!-- ATHLETE PREFERENCES MODAL -->
   <div id="prefs-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="prefs-modal-title">
     <div class="modal-card">
@@ -376,7 +390,7 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=16"></script>
-  <script defer src="app.js?v=16"></script>
+  <script type="module" src="firebase-client.js?v=18"></script>
+  <script defer src="app.js?v=18"></script>
 </body>
 </html>

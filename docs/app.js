@@ -570,9 +570,10 @@
     function initHomePage() {
       const zones = calculateZones({ distanceKey: "half", inputValue: "1:42:00", unit: "km" });
       const sample = buildTemplates(zones)[1]; // Threshold Cruise 4x6m
-      drawWatchFace($("watch-face-canvas"), sample, zones);
+      const faceCanvas = $("watch-face-canvas");
+      if (faceCanvas) drawWatchFace(faceCanvas, sample, zones);
 
-      const layers = Array.from(document.querySelectorAll(".watch-layer"));
+      const frames = Array.from(document.querySelectorAll(".watch-frame"));
       const pills = Array.from(document.querySelectorAll(".stage-pill"));
       const steps = Array.from(document.querySelectorAll(".story-step"));
       const stage = $("watch-stage");
@@ -581,79 +582,108 @@
       const floatTl = document.querySelector(".float-tl");
       const floatTr = document.querySelector(".float-tr");
       const floatBl = document.querySelector(".float-bl");
-      const maxIdx = Math.max(1, layers.length - 1);
+      const maxFrame = Math.max(1, frames.length - 1);
 
-      const renderScrub = (progress) => {
-        const p = Math.max(0, Math.min(1, progress));
-        const pos = p * maxIdx;
+      // Angles for the 7 matched turntable frames (degrees)
+      const frameAngles = [-68, -38, -18, 0, 18, 38, 68];
+
+      let targetP = 0.5; // Start at clean 0° Front view (frame 3)
+      let currentP = 0.5;
+      let dragOffset = 0;
+      let isDragging = false;
+      let lastX = 0;
+
+      const applyTurntable = (p) => {
+        const clamped = Math.max(0, Math.min(1, p));
+        const pos = clamped * maxFrame;
         const lo = Math.floor(pos);
-        const hi = Math.min(maxIdx, lo + 1);
+        const hi = Math.min(maxFrame, lo + 1);
         const frac = pos - lo;
-        const nearest = Math.round(pos);
 
-        layers.forEach((el, i) => {
+        // Smoothly cross-blend ONLY adjacent matched turntable frames
+        frames.forEach((el, i) => {
           let op = 0;
           if (i === lo && i === hi) op = 1;
           else if (i === lo) op = 1 - frac;
           else if (i === hi) op = frac;
           el.style.opacity = op.toFixed(3);
-          el.style.transform = `scale(${(1.035 - op * 0.035).toFixed(4)})`;
-          el.classList.toggle("active", i === nearest);
+          el.classList.toggle("active", i === Math.round(pos));
         });
 
-        pills.forEach((el) => el.classList.toggle("active", Number(el.dataset.goto) === nearest));
-        steps.forEach((el) => el.classList.toggle("active", Number(el.dataset.step) === nearest));
-        if (fillBar) fillBar.style.width = `${(p * 100).toFixed(1)}%`;
-
-        if (stage) {
-          const rotY = Math.sin(p * Math.PI * 2) * 11;
-          const rotX = Math.cos(p * Math.PI * 1.5) * 4.5;
-          const floatY = Math.sin(p * Math.PI * 3) * -10;
-          const zoom = 1 + Math.sin(p * Math.PI) * 0.035;
-          stage.style.transform = `perspective(1100px) translate3d(0, ${floatY.toFixed(1)}px, 0) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) scale(${zoom.toFixed(4)})`;
+        // Perspective-matched AMOLED face overlay inside the titanium bezel
+        if (faceCanvas) {
+          const deg = frameAngles[lo] * (1 - frac) + frameAngles[hi] * frac;
+          const rad = (deg * Math.PI) / 180;
+          const shiftX = Math.sin(rad) * 14;
+          const scaleX = Math.max(0.45, Math.cos(rad));
+          const faceOp = Math.max(0, 1 - Math.abs(deg) / 76);
+          faceCanvas.style.opacity = faceOp.toFixed(3);
+          faceCanvas.style.transform = `translate(calc(-50% + ${shiftX.toFixed(1)}px), -50.4%) perspective(520px) rotateY(${(-deg * 0.72).toFixed(1)}deg) scaleX(${scaleX.toFixed(3)})`;
         }
-        if (floatTl) floatTl.style.transform = `translate3d(0, ${(Math.sin(p * Math.PI * 2) * -14).toFixed(1)}px, 0)`;
-        if (floatTr) floatTr.style.transform = `translate3d(0, ${(Math.cos(p * Math.PI * 2) * 14).toFixed(1)}px, 0)`;
-        if (floatBl) floatBl.style.transform = `translate3d(0, ${(Math.sin(p * Math.PI * 2 + 1.2) * 12).toFixed(1)}px, 0)`;
+
+        const pillIdx = Math.min(pills.length - 1, Math.round(clamped * (pills.length - 1)));
+        const stepIdx = Math.min(steps.length - 1, Math.round(clamped * (steps.length - 1)));
+        pills.forEach((el) => el.classList.toggle("active", Number(el.dataset.goto) === pillIdx));
+        steps.forEach((el) => el.classList.toggle("active", Number(el.dataset.step) === stepIdx));
+        if (fillBar) fillBar.style.width = `${(clamped * 100).toFixed(1)}%`;
+
+        if (floatTl) floatTl.style.transform = `translate3d(0, ${(Math.sin(clamped * Math.PI * 2) * -12).toFixed(1)}px, 0)`;
+        if (floatTr) floatTr.style.transform = `translate3d(0, ${(Math.cos(clamped * Math.PI * 2) * 12).toFixed(1)}px, 0)`;
+        if (floatBl) floatBl.style.transform = `translate3d(0, ${(Math.sin(clamped * Math.PI * 2 + 1.2) * 10).toFixed(1)}px, 0)`;
       };
 
-      const updateFromScroll = () => {
+      const updateScrollTarget = () => {
         if (!showcase) return;
         const rect = showcase.getBoundingClientRect();
         const totalScrollable = Math.max(1, showcase.offsetHeight - window.innerHeight * 0.78);
         const scrolled = -rect.top + window.innerHeight * 0.14;
-        renderScrub(scrolled / totalScrollable);
+        targetP = Math.max(0, Math.min(1, scrolled / totalScrollable));
       };
 
-      let ticking = false;
-      window.addEventListener(
-        "scroll",
-        () => {
-          if (ticking) return;
-          ticking = true;
-          requestAnimationFrame(() => {
-            updateFromScroll();
-            ticking = false;
-          });
-        },
-        { passive: true }
-      );
-      window.addEventListener("resize", updateFromScroll, { passive: true });
+      window.addEventListener("scroll", updateScrollTarget, { passive: true });
+      window.addEventListener("resize", updateScrollTarget, { passive: true });
+
+      if (stage) {
+        stage.addEventListener("pointerdown", (e) => {
+          isDragging = true;
+          lastX = e.clientX;
+          stage.setPointerCapture?.(e.pointerId);
+        });
+        window.addEventListener("pointermove", (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - lastX;
+          lastX = e.clientX;
+          dragOffset = Math.max(-0.5, Math.min(0.5, dragOffset + dx * 0.0022));
+        });
+        const endDrag = () => {
+          isDragging = false;
+        };
+        window.addEventListener("pointerup", endDrag);
+        window.addEventListener("pointercancel", endDrag);
+      }
 
       pills.forEach((btn) => {
         btn.addEventListener("click", () => {
           const idx = Number(btn.dataset.goto);
-          const targetStep = steps[idx];
-          if (targetStep) {
-            targetStep.scrollIntoView({ behavior: "smooth", block: "center" });
-          } else {
-            renderScrub(idx / maxIdx);
-          }
+          const frac = idx / Math.max(1, pills.length - 1);
+          const targetStep = steps[Math.min(steps.length - 1, Math.round(frac * (steps.length - 1)))];
+          dragOffset = 0;
+          if (targetStep) targetStep.scrollIntoView({ behavior: "smooth", block: "center" });
+          else targetP = frac;
         });
       });
 
-      renderScrub(0);
-      updateFromScroll();
+      const tick = () => {
+        if (!isDragging) dragOffset *= 0.94;
+        const desired = Math.max(0, Math.min(1, targetP + dragOffset));
+        currentP += (desired - currentP) * 0.14;
+        applyTurntable(currentP);
+        requestAnimationFrame(tick);
+      };
+      updateScrollTarget();
+      currentP = targetP;
+      applyTurntable(currentP);
+      requestAnimationFrame(tick);
 
       const copyBtn = $("copy-install-btn");
       if (copyBtn) {
@@ -692,11 +722,14 @@
         garminItems: [],
       };
 
-      const generateMultiWeek = () => {
+      const buildMultiWeekEntries = (startMonday = null) => {
         const zones = calculateZones({ distanceKey: st.dist, inputValue: st.time, unit: st.unit });
-        const today = new Date();
-        const dow = (today.getDay() + 6) % 7;
-        const mon = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dow);
+        let mon = startMonday;
+        if (!mon) {
+          const today = new Date();
+          const dow = (today.getDay() + 6) % 7;
+          mon = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dow);
+        }
         const generated = [];
         let seq = 1;
         for (let w = 0; w < st.weeks; w++) {
@@ -715,9 +748,111 @@
             generated.push({ id: `w-${Date.now()}-${seq++}`, date: isoDate(d), workout: clone });
           }
         }
+        return generated;
+      };
+
+      const generateMultiWeek = () => {
+        const generated = buildMultiWeekEntries();
         st.entries = generated;
         st.selectedId = generated[0]?.id || null;
         if (generated[0]) st.draft = JSON.parse(JSON.stringify(generated[0]));
+      };
+
+      const getBusyOnDate = (iso, excludeEntryId = null) => {
+        const planned = st.entries.filter((e) => e.date === iso && e.id !== excludeEntryId);
+        const garmin = (st.garminItems || []).filter((g) => g.date === iso);
+        return { planned, garmin, total: planned.length + garmin.length };
+      };
+
+      const findNextOpenDate = (startIso, excludeEntryId = null) => {
+        const d = new Date(`${startIso}T12:00:00`);
+        for (let i = 1; i <= 90; i++) {
+          d.setDate(d.getDate() + 1);
+          const candidate = isoDate(d);
+          if (getBusyOnDate(candidate, excludeEntryId).total === 0) return candidate;
+        }
+        return startIso;
+      };
+
+      const askConflictChoice = ({ title, desc, options }) =>
+        new Promise((resolve) => {
+          const modal = $("conflict-modal");
+          if (!modal) return resolve(options[0]?.value || null);
+          $("cf-title").textContent = title;
+          $("cf-desc").textContent = desc;
+          const box = $("cf-actions");
+          box.innerHTML = options
+            .map(
+              (o) => `<button type="button" class="conflict-option-btn" data-cf-val="${esc(o.value)}">
+                <strong>${esc(o.label)}</strong>
+                <span>${esc(o.detail)}</span>
+              </button>`
+            )
+            .join("");
+          const close = (val) => {
+            modal.classList.add("hidden");
+            document.removeEventListener("keydown", onKey);
+            resolve(val);
+          };
+          const onKey = (e) => {
+            if (e.key === "Escape") close(null);
+          };
+          document.addEventListener("keydown", onKey);
+          $("close-conflict-modal").onclick = () => close(null);
+          modal.onclick = (e) => {
+            if (e.target === modal) close(null);
+          };
+          box.querySelectorAll("[data-cf-val]").forEach((btn) => {
+            btn.addEventListener("click", () => close(btn.dataset.cfVal));
+          });
+          modal.classList.remove("hidden");
+        });
+
+      const resolveSingleDayConflict = async (targetDate, excludeEntryId, incomingName) => {
+        const busy = getBusyOnDate(targetDate, excludeEntryId);
+        if (busy.total === 0) return { action: "proceed", date: targetDate };
+
+        const existingNames = [
+          ...busy.planned.map((e) => e.workout.name),
+          ...busy.garmin.map((g) => `${g.title} (Garmin)`),
+        ].join(", ");
+        const nextOpen = findNextOpenDate(targetDate, excludeEntryId);
+
+        const opts = [];
+        if (busy.planned.length > 0) {
+          opts.push({
+            value: "replace",
+            label: `Replace existing session on ${targetDate}`,
+            detail: `Swaps out ${busy.planned.map((e) => e.workout.name).join(", ")} with ${incomingName}.`,
+          });
+        }
+        opts.push({
+          value: "next",
+          label: `Move to next open day (${nextOpen})`,
+          detail: "Keeps your existing schedule untouched and places this workout on the nearest free day.",
+        });
+        opts.push({
+          value: "double",
+          label: "Keep both (schedule a double)",
+          detail: `Adds ${incomingName} as a second session on ${targetDate}.`,
+        });
+
+        const choice = await askConflictChoice({
+          title: `${targetDate} already has a session`,
+          desc: `Already scheduled: ${existingNames}. Choose how to place "${incomingName}".`,
+          options: opts,
+        });
+        if (!choice) return { action: "cancel" };
+        if (choice === "next") return { action: "proceed", date: nextOpen };
+        if (choice === "replace") {
+          const toRemove = busy.planned.map((e) => e.id);
+          st.entries = st.entries.filter((e) => !toRemove.includes(e.id));
+          if (window.OGCFirebase?.auth?.currentUser) {
+            await Promise.all(toRemove.map((id) => window.OGCFirebase.deleteWorkout(id).catch(() => {})));
+          }
+          return { action: "proceed", date: targetDate };
+        }
+        return { action: "proceed", date: targetDate };
       };
 
       // Populate controls
@@ -876,9 +1011,11 @@
             if (!drag || !targetDate) return;
             if (drag.type === "entry") {
               const entry = st.entries.find((e) => e.id === drag.id);
-              if (entry) {
-                entry.date = targetDate;
-                if (st.selectedId === entry.id && st.draft) st.draft.date = targetDate;
+              if (entry && entry.date !== targetDate) {
+                const res = await resolveSingleDayConflict(targetDate, entry.id, entry.workout.name);
+                if (res.action === "cancel") return;
+                entry.date = res.date;
+                if (st.selectedId === entry.id && st.draft) st.draft.date = res.date;
                 renderCalendar();
                 renderBuilder();
                 if (window.OGCFirebase?.auth?.currentUser) {
@@ -888,12 +1025,14 @@
                     handleAuthUiError(err);
                   }
                 }
-                showToast(`Moved to ${targetDate}`);
+                showToast(`Moved to ${res.date}`);
               }
             } else if (drag.type === "template") {
+              const res = await resolveSingleDayConflict(targetDate, null, drag.template.name);
+              if (res.action === "cancel") return;
               const newEntry = {
                 id: `w-${Date.now()}`,
-                date: targetDate,
+                date: res.date,
                 workout: JSON.parse(JSON.stringify(drag.template)),
               };
               st.entries.push(newEntry);
@@ -908,7 +1047,7 @@
                   handleAuthUiError(err);
                 }
               }
-              showToast(`Added ${newEntry.workout.name} to ${targetDate}`);
+              showToast(`Added ${newEntry.workout.name} to ${res.date}`);
             }
           });
         });
@@ -1336,18 +1475,90 @@
         $("w-weeks-val").textContent = `${st.weeks} wk${st.weeks > 1 ? "s" : ""}`;
       });
       $("w-generate-btn").addEventListener("click", async () => {
-        generateMultiWeek();
+        let candidate = buildMultiWeekEntries();
+        const candidateDates = new Set(candidate.map((c) => c.date));
+        const overlappingPlanned = st.entries.filter((e) => candidateDates.has(e.date));
+        const overlappingGarmin = (st.garminItems || []).filter((g) => candidateDates.has(g.date));
+        const overlapCount = overlappingPlanned.length + overlappingGarmin.length;
+
+        let toAdd = candidate;
+        let toDeleteIds = [];
+
+        if (overlapCount > 0) {
+          // Compute Monday after last existing workout
+          const allDates = [
+            ...st.entries.map((e) => e.date),
+            ...(st.garminItems || []).map((g) => g.date),
+          ].sort();
+          const lastIso = allDates[allDates.length - 1] || isoDate(new Date());
+          const lastDate = new Date(`${lastIso}T12:00:00`);
+          const daysUntilMon = (8 - ((lastDate.getDay() + 6) % 7 + 1)) % 7 || 7;
+          const nextMon = new Date(lastDate.getFullYear(), lastDate.getMonth(), lastDate.getDate() + daysUntilMon);
+          const nextMonIso = isoDate(nextMon);
+
+          const choice = await askConflictChoice({
+            title: "You already have sessions planned",
+            desc: `${overlapCount} existing session${overlapCount > 1 ? "s" : ""} overlap this ${st.weeks} week window. How should we place the new block?`,
+            options: [
+              {
+                value: "fill",
+                label: "Fill open days only",
+                detail: "Keeps every existing planned and Garmin session untouched — skips busy days.",
+              },
+              {
+                value: "after",
+                label: `Start after current plan (${nextMonIso})`,
+                detail: `Schedules the new ${st.weeks} week block starting the Monday after your last workout.`,
+              },
+              {
+                value: "replace",
+                label: "Replace overlapping planned workouts",
+                detail: `Replaces ${overlappingPlanned.length} overlapping planned workout${overlappingPlanned.length === 1 ? "" : "s"} with the new block.`,
+              },
+            ],
+          });
+          if (!choice) return;
+
+          if (choice === "fill") {
+            const busyDates = new Set([
+              ...st.entries.map((e) => e.date),
+              ...(st.garminItems || []).map((g) => g.date),
+            ]);
+            toAdd = candidate.filter((c) => !busyDates.has(c.date));
+            st.entries = [...st.entries, ...toAdd];
+          } else if (choice === "after") {
+            toAdd = buildMultiWeekEntries(nextMon);
+            st.entries = [...st.entries, ...toAdd];
+            st.cursor = nextMon;
+          } else if (choice === "replace") {
+            toDeleteIds = overlappingPlanned.map((e) => e.id);
+            st.entries = [...st.entries.filter((e) => !toDeleteIds.includes(e.id)), ...toAdd];
+          }
+        } else {
+          st.entries = [...st.entries, ...toAdd];
+        }
+
+        if (toAdd[0]) {
+          st.selectedId = toAdd[0].id;
+          st.draft = JSON.parse(JSON.stringify(toAdd[0]));
+        }
         renderCalendar();
         renderBuilder();
+
         if (window.OGCFirebase?.auth?.currentUser) {
           try {
-            await Promise.all(st.entries.map((entry) => window.OGCFirebase.saveWorkout(entry)));
-            showToast(`Saved ${st.entries.length} workouts across ${st.weeks} weeks ✓`);
+            if (toDeleteIds.length) {
+              await Promise.all(toDeleteIds.map((id) => window.OGCFirebase.deleteWorkout(id).catch(() => {})));
+            }
+            if (toAdd.length) {
+              await Promise.all(toAdd.map((entry) => window.OGCFirebase.saveWorkout(entry)));
+            }
+            showToast(`Added ${toAdd.length} workouts to your calendar ✓`);
           } catch (err) {
             handleAuthUiError(err);
           }
         } else {
-          showToast(`Generated ${st.entries.length} preview workouts across ${st.weeks} weeks`);
+          showToast(`Added ${toAdd.length} workouts across ${st.weeks} weeks`);
         }
       });
 
@@ -1604,6 +1815,10 @@
         if (!st.draft.workout.steps.length) return showToast("Add at least one step");
         try {
           const copy = JSON.parse(JSON.stringify(st.draft));
+          const res = await resolveSingleDayConflict(copy.date, st.selectedId, copy.workout.name);
+          if (res.action === "cancel") return;
+          copy.date = res.date;
+          st.draft.date = res.date;
           if (window.OGCFirebase) {
             const savedId = await window.OGCFirebase.saveWorkout(copy);
             if (!savedId) return;
@@ -1615,7 +1830,7 @@
           else st.entries.push(copy);
           renderCalendar();
           renderBuilder();
-          showToast("Saved to your calendar ✓");
+          showToast(`Saved to ${copy.date} ✓`);
         } catch (err) {
           handleAuthUiError(err);
         }

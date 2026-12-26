@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=18" />
 </head>
 <body data-page="home">
   <header class="nav">
@@ -64,31 +64,35 @@
           </div>
 
           <div class="watch-stage-seamless" id="watch-stage">
-            <div class="watch-layer active" data-layer="0">
-              <img src="assets/forerunner-front.jpg" alt="Forerunner 965 front studio view" class="watch-img watch-light" />
-              <img src="assets/forerunner-dark-front.jpg" alt="Forerunner 965 dark front studio view" class="watch-img watch-dark" />
-              <canvas id="watch-face-canvas" width="420" height="420" class="watch-canvas" aria-label="Live workout preview on Forerunner 965"></canvas>
+            <div class="watch-frame" data-frame="0">
+              <img src="assets/fr965-light-0.jpg" alt="Forerunner 965 rotated left profile" class="watch-img watch-light" />
+              <img src="assets/fr965-dark-0.jpg" alt="Forerunner 965 dark rotated left profile" class="watch-img watch-dark" />
             </div>
-            <div class="watch-layer" data-layer="1">
-              <img src="assets/forerunner-threshold.jpg" alt="Forerunner 965 threshold workout view" class="watch-img watch-light" loading="lazy" />
-              <img src="assets/forerunner-dark-threshold.jpg" alt="Forerunner 965 dark threshold workout view" class="watch-img watch-dark" loading="lazy" />
+            <div class="watch-frame" data-frame="1">
+              <img src="assets/fr965-light-1.jpg" alt="Forerunner 965 three quarter left" class="watch-img watch-light" />
+              <img src="assets/fr965-dark-1.jpg" alt="Forerunner 965 dark three quarter left" class="watch-img watch-dark" />
             </div>
-            <div class="watch-layer" data-layer="2">
-              <img src="assets/forerunner-vo2.jpg" alt="Forerunner 965 VO2max status view" class="watch-img watch-light" loading="lazy" />
-              <img src="assets/forerunner-dark-vo2.jpg" alt="Forerunner 965 dark VO2max status view" class="watch-img watch-dark" loading="lazy" />
+            <div class="watch-frame" data-frame="2">
+              <img src="assets/fr965-light-2.jpg" alt="Forerunner 965 slight left angle" class="watch-img watch-light" />
+              <img src="assets/fr965-dark-2.jpg" alt="Forerunner 965 dark slight left angle" class="watch-img watch-dark" />
             </div>
-            <div class="watch-layer" data-layer="3">
-              <img src="assets/forerunner-readiness.jpg" alt="Forerunner 965 training readiness view" class="watch-img watch-light" loading="lazy" />
-              <img src="assets/forerunner-dark-readiness.jpg" alt="Forerunner 965 dark training readiness view" class="watch-img watch-dark" loading="lazy" />
+            <div class="watch-frame active" data-frame="3">
+              <img src="assets/fr965-light-3.jpg" alt="Forerunner 965 front studio view" class="watch-img watch-light" />
+              <img src="assets/fr965-dark-3.jpg" alt="Forerunner 965 dark front studio view" class="watch-img watch-dark" />
             </div>
-            <div class="watch-layer" data-layer="4">
-              <img src="assets/forerunner-side.jpg" alt="Forerunner 965 side profile view" class="watch-img watch-light" loading="lazy" />
-              <img src="assets/forerunner-dark-side.jpg" alt="Forerunner 965 dark side profile view" class="watch-img watch-dark" loading="lazy" />
+            <div class="watch-frame" data-frame="4">
+              <img src="assets/fr965-light-4.jpg" alt="Forerunner 965 slight right angle" class="watch-img watch-light" />
+              <img src="assets/fr965-dark-4.jpg" alt="Forerunner 965 dark slight right angle" class="watch-img watch-dark" />
             </div>
-            <div class="watch-layer" data-layer="5">
-              <img src="assets/forerunner-965.jpg" alt="Forerunner 965 studio detail view" class="watch-img watch-light" loading="lazy" />
-              <img src="assets/forerunner-dark-threshold.jpg" alt="Forerunner 965 dark studio detail view" class="watch-img watch-dark" loading="lazy" />
+            <div class="watch-frame" data-frame="5">
+              <img src="assets/fr965-light-5.jpg" alt="Forerunner 965 three quarter right" class="watch-img watch-light" />
+              <img src="assets/fr965-dark-5.jpg" alt="Forerunner 965 dark three quarter right" class="watch-img watch-dark" />
             </div>
+            <div class="watch-frame" data-frame="6">
+              <img src="assets/fr965-light-6.jpg" alt="Forerunner 965 rotated right profile" class="watch-img watch-light" />
+              <img src="assets/fr965-dark-6.jpg" alt="Forerunner 965 dark rotated right profile" class="watch-img watch-dark" />
+            </div>
+            <canvas id="watch-face-canvas" width="420" height="420" class="watch-canvas" aria-label="Live AMOLED workout display on Forerunner 965"></canvas>
           </div>
         </div>
 
@@ -97,13 +101,13 @@
             <div class="watch-scroll-fill" id="watch-scroll-fill"></div>
           </div>
           <div class="stage-controls" role="group" aria-label="Watch angle selector">
-            <button class="stage-pill active" data-goto="0">Live</button>
-            <button class="stage-pill" data-goto="1">Threshold</button>
-            <button class="stage-pill" data-goto="2">VO2max</button>
-            <button class="stage-pill" data-goto="3">Readiness</button>
-            <button class="stage-pill" data-goto="4">Profile</button>
-            <button class="stage-pill" data-goto="5">Detail</button>
+            <button class="stage-pill" data-goto="0">Right</button>
+            <button class="stage-pill" data-goto="1">3/4 R</button>
+            <button class="stage-pill active" data-goto="2">Front</button>
+            <button class="stage-pill" data-goto="3">3/4 L</button>
+            <button class="stage-pill" data-goto="4">Left</button>
           </div>
+          <span class="muted" style="font-size:11.5px;">Scroll or drag watch to rotate</span>
         </div>
       </div>
 
@@ -207,7 +211,7 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=16"></script>
-  <script defer src="app.js?v=16"></script>
+  <script type="module" src="firebase-client.js?v=18"></script>
+  <script defer src="app.js?v=18"></script>
 </body>
 </html>
