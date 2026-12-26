@@ -1,53 +1,53 @@
 :root {
-  --bg: #f5f2eb;
-  --surface: rgba(255, 255, 255, 0.82);
+  --bg: #f6f4ef;
+  --surface: rgba(255, 255, 255, 0.86);
   --surface-solid: #ffffff;
-  --surface-2: rgba(232, 227, 217, 0.65);
+  --surface-2: rgba(230, 226, 218, 0.65);
   --border: rgba(20, 22, 28, 0.09);
   --border-strong: rgba(20, 22, 28, 0.16);
-  --ink: #121419;
-  --muted: #5a606c;
-  --accent: #0f5cc0;
-  --accent-soft: rgba(15, 92, 192, 0.1);
-  --amber: #c96a16;
-  --amber-soft: rgba(201, 106, 22, 0.13);
-  --emerald: #0d8a4e;
-  --emerald-soft: rgba(13, 138, 78, 0.12);
-  --navy: #1d366f;
-  --navy-soft: rgba(29, 54, 111, 0.11);
-  --violet: #6d28d9;
-  --violet-soft: rgba(109, 40, 217, 0.12);
-  --danger: #c82333;
+  --ink: #14161b;
+  --muted: #616774;
+  --accent: #1e293b;
+  --accent-soft: rgba(30, 41, 59, 0.08);
+  --amber: #b45309;
+  --amber-soft: rgba(180, 83, 9, 0.11);
+  --emerald: #3f6257;
+  --emerald-soft: rgba(63, 98, 87, 0.11);
+  --navy: #334155;
+  --navy-soft: rgba(51, 65, 85, 0.1);
+  --violet: #5b4b8a;
+  --violet-soft: rgba(91, 75, 138, 0.1);
+  --danger: #b91c1c;
   --radius: 20px;
   --radius-sm: 12px;
-  --shadow: 0 18px 44px rgba(18, 20, 25, 0.065), 0 1px 2px rgba(18, 20, 25, 0.04);
+  --shadow: 0 18px 44px rgba(18, 20, 25, 0.06), 0 1px 2px rgba(18, 20, 25, 0.04);
   --inset-glow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --topo-stroke: rgba(18, 20, 25, 0.055);
+  --topo-stroke: rgba(18, 20, 25, 0.05);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --bg: #0b0d12;
-  --surface: rgba(22, 26, 35, 0.78);
-  --surface-solid: #161a23;
-  --surface-2: rgba(34, 40, 54, 0.72);
+  --bg: #0b0d11;
+  --surface: rgba(20, 23, 30, 0.82);
+  --surface-solid: #14171f;
+  --surface-2: rgba(33, 38, 49, 0.72);
   --border: rgba(255, 255, 255, 0.085);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --ink: #f4f5f7;
-  --muted: #98a2b3;
-  --accent: #55a6ff;
-  --accent-soft: rgba(85, 166, 255, 0.16);
-  --amber: #f59e0b;
-  --amber-soft: rgba(245, 158, 11, 0.16);
-  --emerald: #34d399;
-  --emerald-soft: rgba(52, 211, 153, 0.15);
-  --navy: #7db4ff;
-  --navy-soft: rgba(125, 180, 255, 0.15);
-  --violet: #a78bfa;
-  --violet-soft: rgba(167, 139, 250, 0.16);
-  --danger: #f87171;
-  --shadow: 0 22px 54px rgba(0, 0, 0, 0.48), 0 1px 2px rgba(0, 0, 0, 0.3);
-  --inset-glow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --ink: #f2f3f5;
+  --muted: #8f98a8;
+  --accent: #d8dee9;
+  --accent-soft: rgba(216, 222, 233, 0.11);
+  --amber: #d98a3c;
+  --amber-soft: rgba(217, 138, 60, 0.14);
+  --emerald: #7aa899;
+  --emerald-soft: rgba(122, 168, 153, 0.14);
+  --navy: #94a3b8;
+  --navy-soft: rgba(148, 163, 184, 0.13);
+  --violet: #a799c9;
+  --violet-soft: rgba(167, 153, 201, 0.14);
+  --danger: #e57373;
+  --shadow: 0 22px 54px rgba(0, 0, 0, 0.52), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --inset-glow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   color-scheme: dark;
 }
 
@@ -141,10 +141,11 @@ h1, h2, h3, h4 { margin: 0; font-weight: 600; line-height: 1.12; letter-spacing:
 .btn-sm { padding: 7px 14px; font-size: 13px; }
 .btn-xs { padding: 4px 10px; font-size: 12px; }
 .btn-primary {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #fff 8%), var(--accent));
-  color: #fff; box-shadow: 0 6px 18px rgba(15, 92, 192, 0.25);
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
 }
-.btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
 .btn-secondary {
   background: var(--surface); border-color: var(--border-strong); color: var(--ink);
   backdrop-filter: blur(12px); box-shadow: var(--inset-glow);
@@ -954,6 +955,20 @@ select.ogc-native-hidden {
   opacity: 1;
   transform: translateY(0) scale(1);
   pointer-events: auto;
+}
+
+.cal-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  margin-bottom: 8px;
+}
+.cal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .bulk-select-bar {

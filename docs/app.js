@@ -591,8 +591,8 @@
       const floatBl = document.querySelector(".float-bl");
       const maxFrame = Math.max(1, frames.length - 1);
 
-      // Choreographed smooth sweep starting at 0° Front (frame 3) -> right (6) -> across front (3) -> left (0)
-      const pathFrames = [3, 4, 5, 6, 5, 4, 3, 2, 1, 0];
+      // Strictly one-direction smooth rotation from left angle (-68°) through front (0°) to right angle (+68°) as you scroll down
+      const pathFrames = [0, 1, 2, 3, 4, 5, 6];
       const maxPath = pathFrames.length - 1;
 
       let targetP = 0;
@@ -726,6 +726,7 @@
         garminItems: [],
         bulkMode: false,
         bulkSelected: new Set(),
+        suppressCloudSyncUntil: 0,
       };
 
       const buildMultiWeekEntries = (startMonday = null) => {
@@ -915,9 +916,13 @@
         $("w-cal-summary").textContent = `${visEntries.length} runs · ${Math.floor(totalMin / 60)}h ${totalMin % 60}m`;
         const isEmpty = st.entries.length === 0 && (st.garminItems || []).length === 0;
         if ($("w-empty-banner")) $("w-empty-banner").classList.toggle("hidden", !isEmpty);
-        const hasUpcoming = st.entries.some((e) => e.date >= todayIso);
-        if ($("w-clear-upcoming")) $("w-clear-upcoming").classList.toggle("hidden", !hasUpcoming);
+        if ($("w-cal-legend")) $("w-cal-legend").classList.toggle("hidden", isEmpty);
+        if ($("w-clear-upcoming")) $("w-clear-upcoming").classList.toggle("hidden", st.entries.length === 0);
         if ($("w-bulk-remove-btn")) $("w-bulk-remove-btn").classList.toggle("hidden", st.entries.length === 0);
+        if ($("w-push-all-btn")) {
+          const upCount = st.entries.filter((e) => e.date >= todayIso).length;
+          $("w-push-all-btn").textContent = upCount > 0 ? `Send All to Watch (${upCount})` : "Send All to Watch";
+        }
         if ($("w-bulk-bar")) {
           $("w-bulk-bar").classList.toggle("hidden", !st.bulkMode);
           $("w-bulk-count").textContent = `${st.bulkSelected.size} selected`;
@@ -1517,6 +1522,7 @@
       $("w-bulk-delete")?.addEventListener("click", async () => {
         const ids = Array.from(st.bulkSelected);
         if (!ids.length) return showToast("Select at least one run to delete");
+        st.suppressCloudSyncUntil = Date.now() + 4000;
         st.entries = st.entries.filter((e) => !st.bulkSelected.has(e.id));
         if (st.bulkSelected.has(st.selectedId)) {
           st.selectedId = null;
@@ -1558,10 +1564,12 @@
 
         $("pa-copy-prompt-btn")?.addEventListener("click", async (ev) => {
           const today = isoDate(new Date());
+          const unitLabel = st.unit === "mi" ? "min_per_mi" : "min_per_km";
           const prompt = [
-            `Build a structured running workout (or week of workouts) starting around ${today} for a ${DISTANCES[st.dist]?.label || "Half Marathon"} (goal ${st.time}).`,
-            "Reply ONLY with valid JSON in this exact format so I can paste it straight into Open Garmin Coach:",
-            '{"items":[{"date":"YYYY-MM-DD","workout":{"name":"Workout Title","description":"Short coaching note","type":"running","steps":[{"stepName":"Warmup","stepDescription":"Easy jog","endConditionType":"time","stepDuration":600,"stepType":"warmup","target":{"type":"pace","value":[5.5,5.9],"unit":"min_per_km"}},{"stepName":"Main Set","stepDescription":"Steady effort","endConditionType":"time","stepDuration":1800,"stepType":"interval","target":{"type":"pace","value":[4.5,4.7],"unit":"min_per_km"}},{"stepName":"Cooldown","stepDescription":"Easy jog","endConditionType":"time","stepDuration":600,"stepType":"cooldown","target":{"type":"no target","value":null,"unit":null}}]}}]}',
+            `You are my running coach. Today is ${today}.`,
+            "Before creating any workouts, ask me a few brief questions about my goal, current fitness/paces, how many days a week I can run, my preferred long run day, and any busy days.",
+            `Once I reply, output ONLY valid JSON in this exact format so I can import it into Open Garmin Coach (use ${unitLabel} for pace targets):`,
+            '{"items":[{"date":"YYYY-MM-DD","workout":{"name":"Workout Title","description":"Short coaching note","type":"running","steps":[{"stepName":"Warmup","stepDescription":"Easy jog","endConditionType":"time","stepDuration":600,"stepType":"warmup","target":{"type":"pace","value":[5.5,5.9],"unit":"' + unitLabel + '"}},{"stepName":"Main Set","stepDescription":"Steady effort","endConditionType":"time","stepDuration":1800,"stepType":"interval","target":{"type":"pace","value":[4.5,4.7],"unit":"' + unitLabel + '"}},{"stepName":"Cooldown","stepDescription":"Easy jog","endConditionType":"time","stepDuration":600,"stepType":"cooldown","target":{"type":"no target","value":null,"unit":null}}]}}]}',
           ].join("\n\n");
           await navigator.clipboard.writeText(prompt);
           ev.target.textContent = "Copied ✓";
@@ -1643,31 +1651,47 @@
       $("w-clear-upcoming")?.addEventListener("click", async () => {
         const todayIso = isoDate(new Date());
         const upcoming = st.entries.filter((e) => e.date >= todayIso);
-        if (!upcoming.length) return;
-        const choice = await askConflictChoice({
-          title: `Clear ${upcoming.length} upcoming planned run${upcoming.length === 1 ? "" : "s"}?`,
-          desc: "This removes planned workouts from today onward. Your past runs and synced Garmin activities stay untouched.",
-          options: [
-            {
-              value: "clear",
-              label: `Yes, remove ${upcoming.length} upcoming run${upcoming.length === 1 ? "" : "s"}`,
-              detail: "Gives you a clean slate to generate or build a fresh block.",
-            },
-          ],
+        const allCount = st.entries.length;
+        if (!allCount) return;
+
+        const opts = [];
+        if (upcoming.length > 0) {
+          opts.push({
+            value: "upcoming",
+            label: `Clear upcoming planned runs (${upcoming.length})`,
+            detail: "Removes planned workouts from today onward. Past runs and synced Garmin activities stay untouched.",
+          });
+        }
+        opts.push({
+          value: "all",
+          label: `Reset entire planned calendar (${allCount} runs)`,
+          detail: "Removes every planned workout on your calendar (synced Garmin Connect history is never deleted).",
         });
-        if (choice !== "clear") return;
-        const ids = upcoming.map((e) => e.id);
-        st.entries = st.entries.filter((e) => !ids.includes(e.id));
-        if (ids.includes(st.selectedId)) {
+
+        const choice = await askConflictChoice({
+          title: "Reset Planned Calendar",
+          desc: "Choose what to clear from your Open Garmin Coach calendar.",
+          options: opts,
+        });
+        if (!choice) return;
+
+        const targets = choice === "all" ? [...st.entries] : upcoming;
+        const ids = targets.map((e) => e.id);
+        const idSet = new Set(ids);
+        st.suppressCloudSyncUntil = Date.now() + 5000;
+        st.entries = st.entries.filter((e) => !idSet.has(e.id));
+        if (idSet.has(st.selectedId)) {
           st.selectedId = null;
           st.draft = null;
         }
+        st.bulkSelected.clear();
+        st.bulkMode = false;
         renderCalendar();
         renderBuilder();
         if (window.OGCFirebase?.auth?.currentUser) {
           await Promise.all(ids.map((id) => window.OGCFirebase.deleteWorkout(id).catch(() => {})));
         }
-        showToast(`Cleared ${ids.length} upcoming runs ✓`);
+        showToast(`Cleared ${ids.length} planned run${ids.length === 1 ? "" : "s"} ✓`);
       });
 
       $("w-generate-btn").addEventListener("click", async () => {
@@ -2061,24 +2085,86 @@
         showToast("Copied MCP prompt ✓");
       });
 
-      $("w-copy-bulk").addEventListener("click", async () => {
-        const payload = {
-          items: st.entries.map((e) => ({ date: e.date, workout: cleanWorkoutForExport(e.workout) })),
-          delay_seconds: 1.0,
-        };
-        await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-        showToast(`Copied ${payload.items.length} workouts for bulk upload ✓`);
+      $("w-export-btn")?.addEventListener("click", async () => {
+        if (!st.entries.length) return showToast("Add or generate at least one workout first");
+        const choice = await askConflictChoice({
+          title: "Export Your Training Plan",
+          desc: `${st.entries.length} planned run${st.entries.length === 1 ? "" : "s"} ready to export.`,
+          options: [
+            {
+              value: "ics",
+              label: "Add to Apple / Google Calendar (.ics)",
+              detail: "Downloads a calendar file you can double click to add all runs to your phone calendar.",
+            },
+            {
+              value: "json",
+              label: "Copy Plan Backup (JSON)",
+              detail: "Copies all workouts in Garmin compatible JSON format for backup or MCP.",
+            },
+          ],
+        });
+        if (choice === "ics") {
+          const ics = buildICS(st.entries);
+          const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "open-garmin-coach-plan.ics";
+          a.click();
+          URL.revokeObjectURL(a.href);
+          showToast("Downloaded .ics calendar ✓");
+        } else if (choice === "json") {
+          const payload = {
+            items: st.entries.map((e) => ({ date: e.date, workout: cleanWorkoutForExport(e.workout) })),
+            delay_seconds: 1.0,
+          };
+          await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+          showToast(`Copied ${payload.items.length} workouts ✓`);
+        }
       });
 
-      $("w-export-ics").addEventListener("click", () => {
-        const ics = buildICS(st.entries);
-        const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "open-garmin-coach-plan.ics";
-        a.click();
-        URL.revokeObjectURL(a.href);
-        showToast("Downloaded .ics calendar ✓");
+      $("w-push-all-btn")?.addEventListener("click", async () => {
+        const todayIso = isoDate(new Date());
+        const upcoming = st.entries.filter((e) => e.date >= todayIso);
+        if (!upcoming.length) return showToast("No upcoming planned runs to send — generate or add one first");
+        if (!st.garminConnected) {
+          openGarminModal();
+          return;
+        }
+        const choice = await askConflictChoice({
+          title: `Send ${upcoming.length} run${upcoming.length === 1 ? "" : "s"} to your Garmin watch?`,
+          desc: "Each upcoming planned workout will be uploaded and scheduled on your Garmin Connect calendar.",
+          options: [
+            {
+              value: "push",
+              label: `Send all ${upcoming.length} upcoming runs now`,
+              detail: "Syncs automatically to your Forerunner next time Garmin Connect syncs.",
+            },
+          ],
+        });
+        if (choice !== "push") return;
+        const btn = $("w-push-all-btn");
+        btn.disabled = true;
+        let sent = 0;
+        try {
+          for (const entry of upcoming) {
+            btn.textContent = `Sending ${sent + 1}/${upcoming.length}…`;
+            await garminAuthedFetch("/api/garmin/push", {
+              method: "POST",
+              body: JSON.stringify({
+                workout: cleanWorkoutForExport(entry.workout),
+                date: entry.date,
+              }),
+            });
+            sent++;
+          }
+          showToast(`Sent ${sent} workout${sent === 1 ? "" : "s"} to your Garmin watch ✓`);
+          await syncGarminCalendar();
+        } catch (err) {
+          showToast(`Sent ${sent}/${upcoming.length}: ${err.message || "stopped early"}`);
+        } finally {
+          btn.disabled = false;
+          renderCalendar();
+        }
       });
 
       // ---------------- CONNECT GARMIN MODAL, CALENDAR SYNC & SEND TO WATCH ----------------
@@ -2419,15 +2505,19 @@
             }
           },
           onWorkouts: (items) => {
+            if (Date.now() < st.suppressCloudSyncUntil) return;
+            st.entries = items;
             if (items.length > 0) {
-              st.entries = items;
               if (!st.entries.some((e) => e.id === st.selectedId)) {
                 st.selectedId = items[0].id;
                 st.draft = JSON.parse(JSON.stringify(items[0]));
               }
-              renderCalendar();
-              renderBuilder();
+            } else {
+              st.selectedId = null;
+              st.draft = null;
             }
+            renderCalendar();
+            renderBuilder();
           },
           onPreferences: (p) => {
             if (!p) return;

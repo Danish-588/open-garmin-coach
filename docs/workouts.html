@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -45,9 +45,9 @@
           <button id="w-unit-km" class="seg-btn active">km</button>
           <button id="w-unit-mi" class="seg-btn">mi</button>
         </div>
-        <button id="w-paste-ai-btn" class="btn btn-primary btn-sm">Paste from AI</button>
-        <button id="w-export-ics" class="btn btn-secondary btn-sm">Export .ics</button>
-        <button id="w-copy-bulk" class="btn btn-secondary btn-sm">Copy Bulk JSON</button>
+        <button id="w-paste-ai-btn" class="btn btn-primary btn-sm">Import from AI</button>
+        <button id="w-push-all-btn" class="btn btn-secondary btn-sm">Send All to Watch</button>
+        <button id="w-export-btn" class="btn btn-secondary btn-sm">Export</button>
       </div>
     </section>
 
@@ -129,13 +129,18 @@
               <button type="button" data-shift-days="1">+1d</button>
               <button type="button" data-shift-days="7">+1w</button>
             </div>
-            <button id="w-bulk-remove-btn" type="button" class="btn btn-ghost btn-xs hidden" title="Select multiple runs to remove">Bulk Remove</button>
-            <button id="w-clear-upcoming" type="button" class="btn btn-ghost btn-xs hidden" title="Remove upcoming planned runs">Clear Upcoming</button>
+            <button id="w-bulk-remove-btn" type="button" class="btn btn-ghost btn-xs hidden" title="Select multiple runs to remove">Select</button>
+            <button id="w-clear-upcoming" type="button" class="btn btn-ghost btn-xs hidden" title="Clear upcoming runs or reset calendar">Reset</button>
             <div class="segmented" role="group" aria-label="Calendar view">
               <button id="w-mode-month" class="seg-btn active">Month</button>
               <button id="w-mode-week" class="seg-btn">Week</button>
             </div>
           </div>
+        </div>
+
+        <div id="w-cal-legend" class="cal-legend muted hidden">
+          <span><i class="dot dot-easy"></i>Planned draft (click Send to Watch)</span>
+          <span><i class="dot dot-done"></i>On Garmin Watch</span>
         </div>
 
         <div id="w-bulk-bar" class="bulk-select-bar hidden">
@@ -438,7 +443,7 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=21"></script>
-  <script defer src="app.js?v=21"></script>
+  <script type="module" src="firebase-client.js?v=22"></script>
+  <script defer src="app.js?v=22"></script>
 </body>
 </html>
