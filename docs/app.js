@@ -1845,7 +1845,13 @@
         const w = st.draft.workout;
         const zones = getLiveZones();
         const mins = estimateWorkoutMinutes(w);
-        $("b-heading").textContent = st.selectedId ? "Edit Workout" : "New Workout";
+        const isGarminEdit = String(st.draft.id || "").startsWith("garmin-edit-");
+        $("b-heading").textContent = isGarminEdit ? "Garmin Workout" : st.selectedId ? "Edit Draft" : "New Workout";
+        const pill = $("b-status-pill");
+        if (pill) {
+          pill.classList.toggle("synced", isGarminEdit);
+          pill.textContent = isGarminEdit ? "✓ On Watch" : st.selectedId ? "Saved Draft" : "Unsaved";
+        }
         $("b-duration-badge").textContent = `~${mins} min · ${(w.steps || []).length} blocks`;
         $("b-delete-btn").classList.toggle("hidden", !st.selectedId);
         if ($("b-dup-btn")) $("b-dup-btn").classList.toggle("hidden", !st.draft);
@@ -3458,8 +3464,19 @@
               date: st.draft.date || null,
             }),
           });
-          showToast(`Sent to Garmin Connect${data.date ? ` for ${data.date}` : ""} ✓`);
+          // Clean up local draft if this workout was a saved draft, so it doesn't duplicate the synced Garmin chip
+          if (st.selectedId) {
+            const oldId = st.selectedId;
+            st.suppressCloudSyncUntil = Date.now() + 4000;
+            st.entries = st.entries.filter((e) => e.id !== oldId);
+            st.selectedId = null;
+            if (window.OGCFirebase?.auth?.currentUser) {
+              await window.OGCFirebase.deleteWorkout(oldId).catch(() => {});
+            }
+          }
+          showToast(`Sent to Garmin Watch${data.date ? ` for ${data.date}` : ""} ✓`);
           await syncGarminCalendar();
+          renderBuilder();
         } catch (err) {
           showToast(err.message || "Could not send workout to Garmin");
         } finally {

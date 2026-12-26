@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=29" />
+  <link rel="stylesheet" href="styles.css?v=30" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -139,8 +139,8 @@
         </div>
 
         <div id="w-cal-legend" class="cal-legend muted hidden">
-          <span><i class="dot dot-easy"></i>Planned draft (click Send to Watch)</span>
-          <span><i class="dot dot-done"></i>On Garmin Watch</span>
+          <span><i class="dot dot-easy"></i>Draft (not on watch yet)</span>
+          <span><i class="dot dot-done"></i>On Garmin Watch (click to edit or inspect)</span>
         </div>
 
         <div id="w-bulk-bar" class="bulk-select-bar hidden">
@@ -203,7 +203,10 @@
               <canvas id="b-watch-mini" width="136" height="136" style="width:64px;height:64px;"></canvas>
             </div>
             <div style="min-width:0;">
-              <h2 id="b-heading">Workout Builder</h2>
+              <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;">
+                <h2 id="b-heading">Workout Builder</h2>
+                <span id="b-status-pill" class="builder-status-pill">Draft</span>
+              </div>
               <span id="b-duration-badge" class="mono muted" style="font-size:12px;">Select or add a workout</span>
             </div>
           </div>
@@ -248,22 +251,22 @@
         <div style="display:flex;flex-direction:column;gap:7px;">
           <span style="font-size:11px;font-weight:700;color:var(--muted);letter-spacing:0.05em;">ADD STEP</span>
           <div class="step-palette">
-            <button type="button" class="palette-btn" data-add-preset="warmup"><i class="dot" style="background:#3b82f6"></i>Warmup</button>
+            <button type="button" class="palette-btn" data-add-preset="warmup"><i class="dot" style="background:#64748b"></i>Warmup</button>
             <button type="button" class="palette-btn" data-add-preset="easy"><i class="dot dot-easy"></i>Easy</button>
             <button type="button" class="palette-btn" data-add-preset="threshold"><i class="dot dot-quality"></i>Threshold</button>
-            <button type="button" class="palette-btn" data-add-preset="interval"><i class="dot" style="background:#ef4444"></i>Interval</button>
+            <button type="button" class="palette-btn" data-add-preset="interval"><i class="dot dot-quality"></i>Interval</button>
             <button type="button" class="palette-btn" data-add-preset="repeat"><i class="dot dot-quality"></i>Repeat Block</button>
-            <button type="button" class="palette-btn" data-add-preset="cooldown"><i class="dot dot-done"></i>Cooldown</button>
+            <button type="button" class="palette-btn" data-add-preset="cooldown"><i class="dot" style="background:#64748b"></i>Cooldown</button>
           </div>
         </div>
 
         <div id="b-steps-list" class="steps-editor"></div>
 
         <div class="builder-actions">
-          <button id="b-save-btn" class="btn btn-primary btn-sm" style="flex:1;">Save to Calendar</button>
-          <button id="b-push-garmin-btn" class="btn btn-secondary btn-sm">Send to Watch</button>
-          <button id="b-download-fit-btn" class="btn btn-secondary btn-sm" title="Download Garmin .FIT workout file">Download .FIT</button>
-          <button id="b-copy-json" class="btn btn-ghost btn-sm">Copy JSON</button>
+          <button id="b-push-garmin-btn" class="btn btn-primary btn-sm" style="flex:1;" title="Uploads this workout to Garmin Connect and schedules it on your watch">Send to Watch</button>
+          <button id="b-save-btn" class="btn btn-secondary btn-sm" title="Keep on your planner calendar as a draft without sending to Garmin yet">Save Draft</button>
+          <button id="b-download-fit-btn" class="btn btn-secondary btn-sm" title="Download Garmin .FIT workout file">.FIT</button>
+          <button id="b-copy-json" class="btn btn-ghost btn-sm">JSON</button>
         </div>
 
         <details>
@@ -508,7 +511,7 @@ cooldown 10m @ easy"></textarea>
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=29"></script>
-  <script defer src="app.js?v=29"></script>
+  <script type="module" src="firebase-client.js?v=30"></script>
+  <script defer src="app.js?v=30"></script>
 </body>
 </html>
