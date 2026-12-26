@@ -1,8 +1,10 @@
 import { initializeApp } from "firebase/app";
 import {
   GoogleAuthProvider,
+  browserLocalPersistence,
   getAuth,
   onAuthStateChanged,
+  setPersistence,
   signInWithPopup,
   signOut,
 } from "firebase/auth";
@@ -21,6 +23,7 @@ import firebaseConfig from "../firebase-applet-config.json";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+setPersistence(auth, browserLocalPersistence).catch(() => {});
 const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 const googleProvider = new GoogleAuthProvider();
 
@@ -92,6 +95,9 @@ async function signInWithGoogle() {
 }
 
 async function ensureSignedIn() {
+  if (typeof auth.authStateReady === "function") {
+    await auth.authStateReady();
+  }
   if (auth.currentUser) return auth.currentUser;
   return signInWithGoogle();
 }
@@ -101,6 +107,9 @@ async function signOutUser() {
 }
 
 async function getIdToken() {
+  if (typeof auth.authStateReady === "function") {
+    await auth.authStateReady();
+  }
   const user = await ensureSignedIn();
   if (!user) return null;
   return user.getIdToken();
@@ -265,3 +274,4 @@ window.OGCFirebase = {
   savePreferences,
   getPreferencesOnce,
 };
+window.dispatchEvent(new CustomEvent("ogc:firebase-ready"));

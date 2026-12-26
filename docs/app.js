@@ -3633,7 +3633,7 @@
         });
       };
       if (window.OGCFirebase) attachCloud();
-      else setTimeout(attachCloud, 350);
+      else window.addEventListener("ogc:firebase-ready", attachCloud, { once: true });
     }
 
     function updateAuthButton(user) {
@@ -3641,11 +3641,21 @@
       if (!btn) return;
       if (user) {
         const first = (user.displayName || user.email || "Signed in").split(" ")[0];
+        try {
+          localStorage.setItem("ogc-auth-first", first);
+        } catch {
+          // ignore
+        }
         btn.textContent = `${first} · Sign out`;
         btn.classList.remove("btn-primary");
         btn.classList.add("btn-secondary");
         btn.dataset.signedIn = "1";
       } else {
+        try {
+          localStorage.removeItem("ogc-auth-first");
+        } catch {
+          // ignore
+        }
         btn.textContent = "Sign in with Google";
         btn.classList.add("btn-primary");
         btn.classList.remove("btn-secondary");
@@ -3668,11 +3678,29 @@
     function initGlobalAuth() {
       const btn = $("auth-btn");
       if (!btn) return;
+      // Immediately hydrate signed-in button label across subpages without waiting for Firebase IndexedDB
+      try {
+        const cachedFirst = localStorage.getItem("ogc-auth-first");
+        if (cachedFirst) {
+          btn.textContent = `${cachedFirst} · Sign out`;
+          btn.classList.remove("btn-primary");
+          btn.classList.add("btn-secondary");
+          btn.dataset.signedIn = "1";
+        }
+      } catch {
+        // ignore
+      }
+
       btn.addEventListener("click", async () => {
         if (!window.OGCFirebase) return;
         try {
           if (btn.dataset.signedIn === "1") {
             await window.OGCFirebase.signOutUser();
+            try {
+              localStorage.removeItem("ogc-auth-first");
+            } catch {
+              // ignore
+            }
             showToast("Signed out");
           } else {
             await window.OGCFirebase.signInWithGoogle();
@@ -3692,7 +3720,7 @@
         });
       };
       if (window.OGCFirebase) attachAuthOnly();
-      else setTimeout(attachAuthOnly, 350);
+      else window.addEventListener("ogc:firebase-ready", attachAuthOnly, { once: true });
     }
 
     /* -------- PAGE 3: LEARN & CALCULATORS -------- */
