@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=28" />
+  <link rel="stylesheet" href="styles.css?v=29" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -159,10 +159,12 @@
           </div>
         </div>
 
-        <div class="cal-weekdays" aria-hidden="true">
-          <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+        <div class="cal-scroll-wrap">
+          <div class="cal-weekdays" aria-hidden="true">
+            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+          </div>
+          <div id="w-cal-grid" class="cal-grid"></div>
         </div>
-        <div id="w-cal-grid" class="cal-grid"></div>
 
         <!-- 16 WEEK RUNNING CONSISTENCY HEATMAP -->
         <div class="heatmap-wrap" aria-label="16 week running consistency">
@@ -506,7 +508,7 @@ cooldown 10m @ easy"></textarea>
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=28"></script>
-  <script defer src="app.js?v=28"></script>
+  <script type="module" src="firebase-client.js?v=29"></script>
+  <script defer src="app.js?v=29"></script>
 </body>
 </html>

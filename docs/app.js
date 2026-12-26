@@ -2107,21 +2107,39 @@
       };
 
       // Bindings
-      $("w-phil").addEventListener("change", (e) => (st.phil = e.target.value));
+      const syncCoachContextSafe = () => {
+        if (typeof window._ogcRenderCoachCtx === "function") window._ogcRenderCoachCtx();
+      };
+      $("w-phil").addEventListener("change", (e) => {
+        st.phil = e.target.value;
+        syncCoachContextSafe();
+      });
       $("w-dist").addEventListener("change", (e) => {
         st.dist = e.target.value;
         st.time = DISTANCES[st.dist].defaultTime;
         $("w-time").value = st.time;
         renderTemplates();
         renderBuilder();
+        syncCoachContextSafe();
+      });
+      $("w-time").addEventListener("input", (e) => {
+        st.time = e.target.value;
+        syncCoachContextSafe();
       });
       $("w-time").addEventListener("change", (e) => {
         st.time = e.target.value;
         renderTemplates();
         renderBuilder();
+        syncCoachContextSafe();
       });
-      $("w-days").addEventListener("change", (e) => (st.days = Number(e.target.value)));
-      $("w-long-day").addEventListener("change", (e) => (st.longDay = Number(e.target.value)));
+      $("w-days").addEventListener("change", (e) => {
+        st.days = Number(e.target.value);
+        syncCoachContextSafe();
+      });
+      $("w-long-day").addEventListener("change", (e) => {
+        st.longDay = Number(e.target.value);
+        syncCoachContextSafe();
+      });
       $("w-weeks").addEventListener("input", (e) => {
         st.weeks = Number(e.target.value);
         $("w-weeks-val").textContent = `${st.weeks} wk${st.weeks > 1 ? "s" : ""}`;
@@ -2730,11 +2748,59 @@
         }
         bodyEl.textContent = lines.length ? lines.join("\n") : "Only today's date and your chat message will be sent.";
       };
+      window._ogcRenderCoachCtx = renderCoachContext;
 
       const COACH_MODELS = {
         gemini: "gemini-3.5-flash-lite",
         anthropic: "claude-sonnet-4-20250514",
         openai: "gpt-4o-mini",
+      };
+
+      const loadSavedCoachKey = async () => {
+        if (!window.OGCFirebase?.auth?.currentUser) return;
+        try {
+          const token = await window.OGCFirebase.getIdToken();
+          if (!token) return;
+          const resp = await fetch("/api/coach/key", { headers: { Authorization: `Bearer ${token}` } });
+          if (!resp.ok) return;
+          const data = await resp.json();
+          if (data?.configured) {
+            st.savedCoachKey = { provider: data.provider || "gemini", masked: data.masked || "••••", model: data.model || COACH_MODELS[data.provider] };
+            const provEl = $("c-provider");
+            if (provEl && provEl.value !== st.savedCoachKey.provider) {
+              provEl.value = st.savedCoachKey.provider;
+              syncCustomSelect(provEl);
+            }
+          } else {
+            st.savedCoachKey = null;
+          }
+          updateApiKeyStatus(false);
+        } catch {
+          // silent
+        }
+      };
+      window._ogcLoadCoachKey = loadSavedCoachKey;
+
+      const persistCoachKeyToAccount = async (provider, apiKey) => {
+        if (!window.OGCFirebase?.auth?.currentUser || !apiKey || apiKey.length < 12) return false;
+        try {
+          const token = await window.OGCFirebase.getIdToken();
+          if (!token) return false;
+          const resp = await fetch("/api/coach/key", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ provider, apiKey }),
+          });
+          if (!resp.ok) return false;
+          const data = await resp.json();
+          if (data?.configured) {
+            st.savedCoachKey = { provider: data.provider, masked: data.masked, model: data.model };
+            return true;
+          }
+        } catch {
+          // silent
+        }
+        return false;
       };
 
       const updateApiKeyStatus = (fromPaste = false) => {
@@ -2757,7 +2823,25 @@
         const provLabel = provEl.value === "gemini" ? "Gemini" : provEl.value === "anthropic" ? "Claude" : "OpenAI";
         const modelName = COACH_MODELS[provEl.value] || provEl.value;
         if (!val) {
-          statusEl.textContent = `Model: ${modelName} · Paste your API key above (session only)`;
+          if (st.savedCoachKey?.masked) {
+            const sProv = st.savedCoachKey.provider === "gemini" ? "Gemini" : st.savedCoachKey.provider === "anthropic" ? "Claude" : "OpenAI";
+            statusEl.classList.add("ok");
+            statusEl.innerHTML = `✓ ${esc(sProv)} saved with Google (${esc(st.savedCoachKey.masked)}) · ${esc(st.savedCoachKey.model)} <button type="button" id="c-key-clear" class="link-inline-btn">Forget</button>`;
+            $("c-key-clear")?.addEventListener("click", async () => {
+              try {
+                const tok = await window.OGCFirebase?.getIdToken();
+                if (tok) await fetch("/api/coach/key", { method: "DELETE", headers: { Authorization: `Bearer ${tok}` } });
+              } catch {
+                // ignore
+              }
+              st.savedCoachKey = null;
+              updateApiKeyStatus(false);
+              showToast("Removed saved API key from your Google account");
+            });
+            if ($("c-key-help")) $("c-key-help").open = false;
+            return;
+          }
+          statusEl.textContent = `Model: ${modelName} · Paste your API key above (saved with Google sign-in)`;
           return;
         }
         if (val.length < 16) {
@@ -2769,7 +2853,17 @@
         statusEl.classList.add("ok");
         statusEl.textContent = `✓ ${provLabel} ready (${masked}) · Model: ${modelName}`;
         if ($("c-key-help")) $("c-key-help").open = false;
-        if (fromPaste) showToast(`${provLabel} (${modelName}) ready ✓`);
+        if (fromPaste) {
+          persistCoachKeyToAccount(provEl.value, val).then((saved) => {
+            if (saved) {
+              keyEl.value = "";
+              updateApiKeyStatus(false);
+              showToast(`${provLabel} (${modelName}) saved to your Google account ✓`);
+            } else {
+              showToast(`${provLabel} (${modelName}) ready ✓`);
+            }
+          });
+        }
       };
 
       const renderCoachMsgs = () => {
@@ -2812,6 +2906,7 @@
       if (coachDrawer && $("open-coach-drawer")) {
         $("open-coach-drawer").addEventListener("click", () => {
           coachDrawer.classList.remove("hidden");
+          loadSavedCoachKey();
           updateApiKeyStatus(false);
           renderCoachContext();
           renderCoachMsgs();
@@ -2827,7 +2922,7 @@
           const text = $("coach-input").value.trim();
           if (!text) return;
           const apiKey = ($("c-apikey")?.value || "").trim();
-          if (apiKey.length < 8) {
+          if (apiKey.length < 8 && !st.savedCoachKey?.masked) {
             updateApiKeyStatus(false);
             showToast("Paste your API key above first");
             $("c-apikey")?.focus();
@@ -2860,6 +2955,10 @@
             });
             const data = await resp.json();
             if (!resp.ok) throw new Error(data.error || "Coach request failed");
+            if (apiKey.length >= 12) {
+              $("c-apikey").value = "";
+              loadSavedCoachKey();
+            }
             coachMsgs.push({ role: "assistant", content: data.reply, add: data.add || [], model: data.model || COACH_MODELS[$("c-provider").value] });
             renderCoachMsgs();
           } catch (err) {
@@ -3135,11 +3234,13 @@
 
       const checkGarminStatus = async () => {
         if (!window.OGCFirebase?.auth?.currentUser) return;
+        if (typeof window._ogcLoadCoachKey === "function") window._ogcLoadCoachKey();
         try {
           const data = await garminAuthedFetch("/api/garmin/status");
           st.garminConnected = Boolean(data.connected);
           st.garminProfile = data.profile || null;
           renderGarminStatus();
+          if (typeof window._ogcRenderCoachCtx === "function") window._ogcRenderCoachCtx();
           if (st.garminConnected) syncGarminCalendar();
         } catch {
           // ignore silent check

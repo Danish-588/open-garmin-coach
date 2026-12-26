@@ -209,6 +209,85 @@ async function callCoachProvider({ provider, apiKey, systemPrompt, messages }) {
   throw new Error("Unsupported AI provider");
 }
 
+const COACH_MODELS = {
+  gemini: "gemini-3.5-flash-lite",
+  anthropic: "claude-sonnet-4-20250514",
+  openai: "gpt-4o-mini",
+};
+
+function maskSecret(k) {
+  const s = String(k || "").trim();
+  if (s.length <= 10) return "••••";
+  return `${s.slice(0, 6)}…${s.slice(-4)}`;
+}
+
+async function getSavedCoachKey(uid) {
+  if (!adminDb || !uid) return null;
+  try {
+    const snap = await adminDb.collection("coach_keys").doc(uid).get();
+    if (!snap.exists) return null;
+    const d = snap.data();
+    if (!d?.apiKey) return null;
+    return { provider: d.provider || "gemini", apiKey: d.apiKey };
+  } catch {
+    return null;
+  }
+}
+
+async function saveCoachKey(uid, provider, apiKey) {
+  if (!adminDb || !uid || !apiKey) return;
+  try {
+    await adminDb.collection("coach_keys").doc(uid).set({
+      provider: String(provider || "gemini").toLowerCase(),
+      apiKey: String(apiKey).trim(),
+      updatedAt: Date.now(),
+    });
+  } catch (err) {
+    console.warn("Could not persist coach API key:", err?.message || err);
+  }
+}
+
+app.get("/api/coach/key", requireFirebaseUser, async (req, res) => {
+  const saved = await getSavedCoachKey(req.user.uid);
+  if (!saved) return res.json({ configured: false });
+  return res.json({
+    configured: true,
+    provider: saved.provider,
+    masked: maskSecret(saved.apiKey),
+    model: COACH_MODELS[saved.provider] || saved.provider,
+  });
+});
+
+app.post("/api/coach/key", requireFirebaseUser, async (req, res) => {
+  const { provider = "gemini", apiKey = "" } = req.body || {};
+  const trimmed = String(apiKey || "").trim();
+  if (trimmed.length < 12) {
+    return res.status(400).json({ error: "API key looks too short. Paste your full key." });
+  }
+  const prov = String(provider || "gemini").toLowerCase();
+  if (!COACH_MODELS[prov]) {
+    return res.status(400).json({ error: "Unsupported AI provider." });
+  }
+  await saveCoachKey(req.user.uid, prov, trimmed);
+  return res.json({
+    configured: true,
+    provider: prov,
+    masked: maskSecret(trimmed),
+    model: COACH_MODELS[prov],
+  });
+});
+
+app.delete("/api/coach/key", requireFirebaseUser, async (req, res) => {
+  if (adminDb && req.user?.uid) {
+    try {
+      await adminDb.collection("coach_keys").doc(req.user.uid).delete();
+    } catch {
+      // ignore
+    }
+  }
+  return res.json({ ok: true });
+});
+
 app.post("/api/coach", requireFirebaseUser, async (req, res) => {
   try {
     const {
@@ -223,7 +302,19 @@ app.post("/api/coach", requireFirebaseUser, async (req, res) => {
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: "Please enter a message for your coach." });
     }
-    if (!apiKey || typeof apiKey !== "string" || apiKey.trim().length < 8) {
+
+    let prov = String(provider || "gemini").toLowerCase();
+    let effectiveKey = String(apiKey || "").trim();
+    if (effectiveKey.length >= 12) {
+      await saveCoachKey(req.user.uid, prov, effectiveKey);
+    } else {
+      const saved = await getSavedCoachKey(req.user.uid);
+      if (saved?.apiKey) {
+        effectiveKey = saved.apiKey;
+        prov = saved.provider || prov;
+      }
+    }
+    if (!effectiveKey || effectiveKey.length < 8) {
       return res.status(400).json({ error: "Paste your Gemini, Claude, or OpenAI API key to chat with an AI coach, or use the built in planner." });
     }
 
@@ -245,15 +336,9 @@ app.post("/api/coach", requireFirebaseUser, async (req, res) => {
     );
     const systemPrompt = promptLines.join("\n");
 
-    const modelMap = {
-      gemini: "gemini-3.5-flash-lite",
-      anthropic: "claude-sonnet-4-20250514",
-      openai: "gpt-4o-mini",
-    };
-    const prov = String(provider).toLowerCase();
     const raw = await callCoachProvider({
       provider: prov,
-      apiKey: apiKey.trim(),
+      apiKey: effectiveKey,
       systemPrompt,
       messages,
     });
@@ -265,7 +350,7 @@ app.post("/api/coach", requireFirebaseUser, async (req, res) => {
     return res.json({
       reply: String(parsed.reply || "Here is a suggested workout for your calendar."),
       add: Array.isArray(parsed.add) ? parsed.add.slice(0, 28) : [],
-      model: modelMap[prov] || prov,
+      model: COACH_MODELS[prov] || prov,
     });
   } catch (err) {
     return res.status(500).json({ error: err instanceof Error ? err.message : "Coach request failed" });
