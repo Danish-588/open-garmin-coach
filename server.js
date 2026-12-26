@@ -245,8 +245,14 @@ app.post("/api/coach", requireFirebaseUser, async (req, res) => {
     );
     const systemPrompt = promptLines.join("\n");
 
+    const modelMap = {
+      gemini: "gemini-3.5-flash-lite",
+      anthropic: "claude-sonnet-4-20250514",
+      openai: "gpt-4o-mini",
+    };
+    const prov = String(provider).toLowerCase();
     const raw = await callCoachProvider({
-      provider: String(provider).toLowerCase(),
+      provider: prov,
       apiKey: apiKey.trim(),
       systemPrompt,
       messages,
@@ -259,6 +265,7 @@ app.post("/api/coach", requireFirebaseUser, async (req, res) => {
     return res.json({
       reply: String(parsed.reply || "Here is a suggested workout for your calendar."),
       add: Array.isArray(parsed.add) ? parsed.add.slice(0, 28) : [],
+      model: modelMap[prov] || prov,
     });
   } catch (err) {
     return res.status(500).json({ error: err instanceof Error ? err.message : "Coach request failed" });

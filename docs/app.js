@@ -2731,6 +2731,12 @@
         bodyEl.textContent = lines.length ? lines.join("\n") : "Only today's date and your chat message will be sent.";
       };
 
+      const COACH_MODELS = {
+        gemini: "gemini-3.5-flash-lite",
+        anthropic: "claude-sonnet-4-20250514",
+        openai: "gpt-4o-mini",
+      };
+
       const updateApiKeyStatus = (fromPaste = false) => {
         const keyEl = $("c-apikey");
         const provEl = $("c-provider");
@@ -2738,10 +2744,6 @@
         if (!keyEl || !provEl || !statusEl) return;
         const val = keyEl.value.trim();
         statusEl.classList.remove("ok", "warn");
-        if (!val) {
-          statusEl.textContent = "No key pasted yet · stays in this browser tab only";
-          return;
-        }
         let detected = null;
         if (val.startsWith("AIza")) detected = "gemini";
         else if (val.startsWith("sk-ant-")) detected = "anthropic";
@@ -2753,6 +2755,11 @@
         }
 
         const provLabel = provEl.value === "gemini" ? "Gemini" : provEl.value === "anthropic" ? "Claude" : "OpenAI";
+        const modelName = COACH_MODELS[provEl.value] || provEl.value;
+        if (!val) {
+          statusEl.textContent = `Model: ${modelName} · Paste your API key above (session only)`;
+          return;
+        }
         if (val.length < 16) {
           statusEl.classList.add("warn");
           statusEl.textContent = `Key looks too short (${val.length} chars) — paste your full ${provLabel} API key`;
@@ -2760,9 +2767,9 @@
         }
         const masked = `${val.slice(0, 6)}…${val.slice(-4)}`;
         statusEl.classList.add("ok");
-        statusEl.textContent = `✓ ${provLabel} key ready (${masked}) · session only`;
+        statusEl.textContent = `✓ ${provLabel} ready (${masked}) · Model: ${modelName}`;
         if ($("c-key-help")) $("c-key-help").open = false;
-        if (fromPaste) showToast(`${provLabel} API key detected and ready ✓`);
+        if (fromPaste) showToast(`${provLabel} (${modelName}) ready ✓`);
       };
 
       const renderCoachMsgs = () => {
@@ -2776,7 +2783,8 @@
                 : m.applied
                   ? `<div class="muted" style="font-size:11px;margin-top:6px;">✓ Added to your calendar</div>`
                   : "";
-            return `<div class="c-msg ${m.role}">${esc(m.content)}${addBtn}</div>`;
+            const modelTag = m.model ? `<div class="mono muted" style="font-size:10px;margin-top:6px;opacity:0.75;">${esc(m.model)}</div>` : "";
+            return `<div class="c-msg ${m.role}">${esc(m.content)}${addBtn}${modelTag}</div>`;
           })
           .join("");
         box.scrollTop = box.scrollHeight;
@@ -2852,7 +2860,7 @@
             });
             const data = await resp.json();
             if (!resp.ok) throw new Error(data.error || "Coach request failed");
-            coachMsgs.push({ role: "assistant", content: data.reply, add: data.add || [] });
+            coachMsgs.push({ role: "assistant", content: data.reply, add: data.add || [], model: data.model || COACH_MODELS[$("c-provider").value] });
             renderCoachMsgs();
           } catch (err) {
             handleAuthUiError(err);
