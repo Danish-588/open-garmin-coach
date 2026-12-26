@@ -956,6 +956,23 @@ select.ogc-native-hidden {
   pointer-events: auto;
 }
 
+.bulk-select-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 13px;
+  margin-bottom: 10px;
+  border-radius: 13px;
+  background: rgba(200, 35, 51, 0.08);
+  border: 1px solid rgba(200, 35, 51, 0.28);
+}
+.cal-chip.bulk-selected {
+  box-shadow: 0 0 0 2px var(--danger);
+  background: rgba(200, 35, 51, 0.14) !important;
+}
+
 .empty-cal-banner {
   padding: 12px 14px;
   margin-bottom: 10px;

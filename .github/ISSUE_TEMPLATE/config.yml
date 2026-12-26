@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Open the Live Web App
+    url: https://open-garmin-coach.cloud.run
+    about: Use Open Garmin Coach directly in your browser — no downloads needed.
+  - name: Garmin Setup Guide (60s)
+    url: https://open-garmin-coach.cloud.run/token-guide.html
+    about: Step-by-step Mac & Windows guide to connect your Garmin account.
+  - name: Report a Security Vulnerability Privately
+    url: https://github.com/Danish-588/open-garmin-coach/security/advisories/new
+    about: Please never post tokens, passwords, or security issues in public issues.

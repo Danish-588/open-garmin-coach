@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=21" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -45,6 +45,7 @@
           <button id="w-unit-km" class="seg-btn active">km</button>
           <button id="w-unit-mi" class="seg-btn">mi</button>
         </div>
+        <button id="w-paste-ai-btn" class="btn btn-primary btn-sm">Paste from AI</button>
         <button id="w-export-ics" class="btn btn-secondary btn-sm">Export .ics</button>
         <button id="w-copy-bulk" class="btn btn-secondary btn-sm">Copy Bulk JSON</button>
       </div>
@@ -128,11 +129,21 @@
               <button type="button" data-shift-days="1">+1d</button>
               <button type="button" data-shift-days="7">+1w</button>
             </div>
+            <button id="w-bulk-remove-btn" type="button" class="btn btn-ghost btn-xs hidden" title="Select multiple runs to remove">Bulk Remove</button>
             <button id="w-clear-upcoming" type="button" class="btn btn-ghost btn-xs hidden" title="Remove upcoming planned runs">Clear Upcoming</button>
             <div class="segmented" role="group" aria-label="Calendar view">
               <button id="w-mode-month" class="seg-btn active">Month</button>
               <button id="w-mode-week" class="seg-btn">Week</button>
             </div>
+          </div>
+        </div>
+
+        <div id="w-bulk-bar" class="bulk-select-bar hidden">
+          <span id="w-bulk-count" class="mono" style="font-size:12px;font-weight:600;">0 selected</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="w-bulk-all" type="button" class="btn btn-secondary btn-xs">Select All</button>
+            <button id="w-bulk-delete" type="button" class="btn btn-danger btn-xs">Delete Selected</button>
+            <button id="w-bulk-cancel" type="button" class="btn btn-ghost btn-xs">Done</button>
           </div>
         </div>
 
@@ -299,6 +310,42 @@
     </div>
   </div>
 
+  <!-- PASTE FROM AI MODAL -->
+  <div id="paste-ai-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pa-title">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-head">
+        <div>
+          <h2 id="pa-title">Paste Workout from AI</h2>
+          <p class="muted" style="font-size:12.5px;margin-top:2px;">Ask ChatGPT, Claude, or Gemini to build your run or full week, then paste the reply here.</p>
+        </div>
+        <button id="close-paste-ai-modal" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="token-helper-box" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:12.5px;display:block;">Step 1 · Copy our ready made prompt</strong>
+          <span class="muted" style="font-size:11.5px;">Paste it into ChatGPT, Claude, or Gemini and tell it what run or week you want.</span>
+        </div>
+        <button id="pa-copy-prompt-btn" type="button" class="btn btn-secondary btn-xs">Copy AI Prompt</button>
+      </div>
+
+      <form id="pa-form" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:10px;align-items:end;">
+          <span style="font-size:12px;font-weight:600;color:var(--muted);">Step 2 · Paste the AI reply below</span>
+          <label class="field">
+            <span>Fallback Date</span>
+            <input id="pa-default-date" type="date" />
+          </label>
+        </div>
+        <textarea id="pa-json-input" rows="7" class="mono" style="font-size:11.5px;" placeholder='Paste JSON here (single workout or full week plan — markdown code fences are fine)…'></textarea>
+        <div id="pa-error" class="gm-error hidden" role="alert"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="submit" class="btn btn-primary btn-sm">Add to Calendar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- SCHEDULE CONFLICT & PLAN MERGE MODAL -->
   <div id="conflict-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cf-title">
     <div class="modal-card" style="max-width:480px;">
@@ -391,7 +438,7 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=20"></script>
-  <script defer src="app.js?v=20"></script>
+  <script type="module" src="firebase-client.js?v=21"></script>
+  <script defer src="app.js?v=21"></script>
 </body>
 </html>

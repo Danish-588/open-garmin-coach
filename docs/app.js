@@ -724,6 +724,8 @@
         garminConnected: false,
         garminProfile: null,
         garminItems: [],
+        bulkMode: false,
+        bulkSelected: new Set(),
       };
 
       const buildMultiWeekEntries = (startMonday = null) => {
@@ -915,6 +917,11 @@
         if ($("w-empty-banner")) $("w-empty-banner").classList.toggle("hidden", !isEmpty);
         const hasUpcoming = st.entries.some((e) => e.date >= todayIso);
         if ($("w-clear-upcoming")) $("w-clear-upcoming").classList.toggle("hidden", !hasUpcoming);
+        if ($("w-bulk-remove-btn")) $("w-bulk-remove-btn").classList.toggle("hidden", st.entries.length === 0);
+        if ($("w-bulk-bar")) {
+          $("w-bulk-bar").classList.toggle("hidden", !st.bulkMode);
+          $("w-bulk-count").textContent = `${st.bulkSelected.size} selected`;
+        }
 
         const garminByDate = {};
         for (const g of st.garminItems || []) (garminByDate[g.date] ||= []).push(g);
@@ -938,9 +945,11 @@
             const chips = (byDate[iso] || [])
               .map((e) => {
                 const kind = classifyWorkout(e.workout);
-                const sel = e.id === st.selectedId ? " selected" : "";
-                return `<div class="cal-chip ${kind}${sel}" draggable="true" data-eid="${esc(e.id)}">
-                  <span class="cal-chip-title">${esc(e.workout.name)}</span>
+                const isBulkSel = st.bulkMode && st.bulkSelected.has(e.id);
+                const sel = isBulkSel ? " bulk-selected" : e.id === st.selectedId && !st.bulkMode ? " selected" : "";
+                const prefix = st.bulkMode ? (isBulkSel ? "☑ " : "☐ ") : "";
+                return `<div class="cal-chip ${kind}${sel}" draggable="${!st.bulkMode}" data-eid="${esc(e.id)}">
+                  <span class="cal-chip-title">${prefix}${esc(e.workout.name)}</span>
                   <span class="cal-chip-meta mono">${estimateWorkoutMinutes(e.workout)}m</span>
                 </div>`;
               })
@@ -983,6 +992,13 @@
         grid.querySelectorAll(".cal-chip[data-eid]").forEach((chip) => {
           chip.addEventListener("click", (ev) => {
             ev.stopPropagation();
+            if (st.bulkMode) {
+              const id = chip.dataset.eid;
+              if (st.bulkSelected.has(id)) st.bulkSelected.delete(id);
+              else st.bulkSelected.add(id);
+              renderCalendar();
+              return;
+            }
             const entry = st.entries.find((e) => e.id === chip.dataset.eid);
             if (entry) {
               st.selectedId = entry.id;
@@ -1482,6 +1498,148 @@
         st.weeks = Number(e.target.value);
         $("w-weeks-val").textContent = `${st.weeks} wk${st.weeks > 1 ? "s" : ""}`;
       });
+      // ---------------- BULK REMOVE SELECT MODE ----------------
+      $("w-bulk-remove-btn")?.addEventListener("click", () => {
+        st.bulkMode = !st.bulkMode;
+        st.bulkSelected.clear();
+        renderCalendar();
+      });
+      $("w-bulk-cancel")?.addEventListener("click", () => {
+        st.bulkMode = false;
+        st.bulkSelected.clear();
+        renderCalendar();
+      });
+      $("w-bulk-all")?.addEventListener("click", () => {
+        if (st.bulkSelected.size === st.entries.length) st.bulkSelected.clear();
+        else st.entries.forEach((e) => st.bulkSelected.add(e.id));
+        renderCalendar();
+      });
+      $("w-bulk-delete")?.addEventListener("click", async () => {
+        const ids = Array.from(st.bulkSelected);
+        if (!ids.length) return showToast("Select at least one run to delete");
+        st.entries = st.entries.filter((e) => !st.bulkSelected.has(e.id));
+        if (st.bulkSelected.has(st.selectedId)) {
+          st.selectedId = null;
+          st.draft = null;
+        }
+        st.bulkSelected.clear();
+        st.bulkMode = false;
+        renderCalendar();
+        renderBuilder();
+        if (window.OGCFirebase?.auth?.currentUser) {
+          await Promise.all(ids.map((id) => window.OGCFirebase.deleteWorkout(id).catch(() => {})));
+        }
+        showToast(`Deleted ${ids.length} run${ids.length === 1 ? "" : "s"} ✓`);
+      });
+
+      // ---------------- PASTE FROM AI MODAL ----------------
+      const pasteModal = $("paste-ai-modal");
+      if (pasteModal && $("w-paste-ai-btn")) {
+        const showPaErr = (msg) => {
+          const el = $("pa-error");
+          if (!el) return;
+          el.textContent = msg || "";
+          el.classList.toggle("hidden", !msg);
+        };
+        $("w-paste-ai-btn").addEventListener("click", () => {
+          showPaErr("");
+          if ($("pa-default-date") && !$("pa-default-date").value) {
+            $("pa-default-date").value = isoDate(new Date());
+          }
+          pasteModal.classList.remove("hidden");
+        });
+        $("close-paste-ai-modal")?.addEventListener("click", () => pasteModal.classList.add("hidden"));
+        pasteModal.addEventListener("click", (e) => {
+          if (e.target === pasteModal) pasteModal.classList.add("hidden");
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") pasteModal.classList.add("hidden");
+        });
+
+        $("pa-copy-prompt-btn")?.addEventListener("click", async (ev) => {
+          const today = isoDate(new Date());
+          const prompt = [
+            `Build a structured running workout (or week of workouts) starting around ${today} for a ${DISTANCES[st.dist]?.label || "Half Marathon"} (goal ${st.time}).`,
+            "Reply ONLY with valid JSON in this exact format so I can paste it straight into Open Garmin Coach:",
+            '{"items":[{"date":"YYYY-MM-DD","workout":{"name":"Workout Title","description":"Short coaching note","type":"running","steps":[{"stepName":"Warmup","stepDescription":"Easy jog","endConditionType":"time","stepDuration":600,"stepType":"warmup","target":{"type":"pace","value":[5.5,5.9],"unit":"min_per_km"}},{"stepName":"Main Set","stepDescription":"Steady effort","endConditionType":"time","stepDuration":1800,"stepType":"interval","target":{"type":"pace","value":[4.5,4.7],"unit":"min_per_km"}},{"stepName":"Cooldown","stepDescription":"Easy jog","endConditionType":"time","stepDuration":600,"stepType":"cooldown","target":{"type":"no target","value":null,"unit":null}}]}}]}',
+          ].join("\n\n");
+          await navigator.clipboard.writeText(prompt);
+          ev.target.textContent = "Copied ✓";
+          setTimeout(() => (ev.target.textContent = "Copy AI Prompt"), 1800);
+        });
+
+        $("pa-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          showPaErr("");
+          const raw = ($("pa-json-input")?.value || "").trim();
+          if (!raw) return showPaErr("Paste the JSON reply from your AI first.");
+          let parsed;
+          try {
+            const stripped = raw.replace(/```(?:json)?|```/gi, "").trim();
+            const firstBrace = stripped.search(/[\[{]/);
+            const lastBrace = Math.max(stripped.lastIndexOf("}"), stripped.lastIndexOf("]"));
+            const slice = firstBrace >= 0 && lastBrace > firstBrace ? stripped.slice(firstBrace, lastBrace + 1) : stripped;
+            parsed = JSON.parse(slice);
+          } catch {
+            return showPaErr("Could not read JSON. Make sure you copied the full JSON block from your AI.");
+          }
+
+          const fallbackDate = $("pa-default-date")?.value || isoDate(new Date());
+          let rawItems = [];
+          if (Array.isArray(parsed)) rawItems = parsed;
+          else if (Array.isArray(parsed?.items)) rawItems = parsed.items;
+          else if (Array.isArray(parsed?.add)) rawItems = parsed.add;
+          else if (parsed?.workout) rawItems = [parsed];
+          else if (parsed?.steps) rawItems = [{ date: parsed.date || fallbackDate, workout: parsed }];
+
+          const imported = [];
+          let seq = 1;
+          for (const item of rawItems) {
+            const w = item?.workout || item;
+            if (!w || !Array.isArray(w.steps) || w.steps.length === 0) continue;
+            const dt = typeof item?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.date) ? item.date : fallbackDate;
+            imported.push({
+              id: `w-${Date.now()}-${seq++}`,
+              date: dt,
+              workout: {
+                name: String(w.name || "AI Workout").slice(0, 120),
+                description: String(w.description || "").slice(0, 1000),
+                type: w.type || "running",
+                steps: w.steps,
+              },
+            });
+          }
+
+          if (!imported.length) {
+            return showPaErr("No valid workouts with steps found in that JSON.");
+          }
+
+          pasteModal.classList.add("hidden");
+          $("pa-json-input").value = "";
+
+          if (imported.length === 1) {
+            const res = await resolveSingleDayConflict(imported[0].date, null, imported[0].workout.name);
+            if (res.action === "cancel") return;
+            imported[0].date = res.date;
+          }
+          st.entries.push(...imported);
+          st.selectedId = imported[0].id;
+          st.draft = JSON.parse(JSON.stringify(imported[0]));
+          st.cursor = new Date(`${imported[0].date}T12:00:00`);
+          renderCalendar();
+          renderBuilder();
+
+          if (window.OGCFirebase?.auth?.currentUser) {
+            try {
+              await Promise.all(imported.map((entry) => window.OGCFirebase.saveWorkout(entry)));
+            } catch (err) {
+              handleAuthUiError(err);
+            }
+          }
+          showToast(`Added ${imported.length} AI workout${imported.length === 1 ? "" : "s"} to your calendar ✓`);
+        });
+      }
+
       $("w-clear-upcoming")?.addEventListener("click", async () => {
         const todayIso = isoDate(new Date());
         const upcoming = st.entries.filter((e) => e.date >= todayIso);
