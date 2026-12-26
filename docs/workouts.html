@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=25" />
+  <link rel="stylesheet" href="styles.css?v=26" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -445,9 +445,10 @@ cooldown 10m @ easy"></textarea>
           <option value="anthropic">Claude</option>
           <option value="openai">OpenAI</option>
         </select>
-        <input id="c-apikey" type="password" placeholder="Paste your API key here" />
+        <input id="c-apikey" type="password" placeholder="Paste your API key here" autocomplete="off" />
       </div>
-      <details class="coach-key-help">
+      <div id="c-key-status" class="coach-key-status">No key pasted yet · stays in this browser tab only</div>
+      <details id="c-key-help" class="coach-key-help">
         <summary>How do I get a free API key? (60 seconds)</summary>
         <ol>
           <li><strong>Free Gemini key (recommended):</strong> Visit <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio ↗</a>, sign in with Google, and click <em>Create API key</em>.</li>
@@ -455,11 +456,22 @@ cooldown 10m @ easy"></textarea>
           <li>Paste the key above — it stays in this browser session only and is never stored.</li>
         </ol>
       </details>
+      <details id="c-context-box" class="coach-context-box">
+        <summary id="c-context-summary">Context sent to AI</summary>
+        <div class="coach-ctx-inner">
+          <div class="coach-ctx-toggles">
+            <label><input id="c-ctx-prefs" type="checkbox" checked /> Goal &amp; pace zones</label>
+            <label><input id="c-ctx-cal" type="checkbox" checked /> Upcoming calendar</label>
+            <label><input id="c-ctx-garmin" type="checkbox" checked /> Garmin stats</label>
+          </div>
+          <div id="c-context-body" class="coach-ctx-body mono"></div>
+        </div>
+      </details>
     </div>
     <div id="coach-messages" class="coach-messages"></div>
     <form id="coach-form" style="padding:12px;border-top:1px solid var(--border);display:flex;gap:8px;">
-      <input id="coach-input" type="text" placeholder="e.g. Add a 45m easy run tomorrow…" autocomplete="off" />
-      <button type="submit" class="btn btn-primary btn-sm">Send</button>
+      <input id="coach-input" type="text" placeholder="e.g. Add a 45m easy run tomorrow or a 2 week taper…" autocomplete="off" />
+      <button id="coach-send-btn" type="submit" class="btn btn-primary btn-sm">Send</button>
     </form>
   </aside>
 
@@ -475,7 +487,7 @@ cooldown 10m @ easy"></textarea>
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=25"></script>
-  <script defer src="app.js?v=25"></script>
+  <script type="module" src="firebase-client.js?v=26"></script>
+  <script defer src="app.js?v=26"></script>
 </body>
 </html>

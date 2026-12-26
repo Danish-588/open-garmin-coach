@@ -2526,7 +2526,140 @@
 
       // In-App AI Coach Drawer (/api/coach with Firebase ID token)
       const coachDrawer = $("coach-drawer");
-      const coachMsgs = [{ role: "assistant", content: "Ask me to add a workout, build a taper week, or adjust your schedule. Paste a free Gemini, Claude, or OpenAI key above." }];
+      const coachMsgs = [{ role: "assistant", content: "Ask me to add any workout, build a custom week, or adjust your calendar. Paste your Gemini, Claude, or OpenAI key above to start." }];
+
+      const buildCoachContext = () => {
+        const incPrefs = $("c-ctx-prefs") ? $("c-ctx-prefs").checked : true;
+        const incCal = $("c-ctx-cal") ? $("c-ctx-cal").checked : true;
+        const incGarmin = $("c-ctx-garmin") ? $("c-ctx-garmin").checked : true;
+        const todayIso = isoDate(new Date());
+        const zones = getLiveZones();
+        const distLabel = DISTANCES[st.dist]?.label || st.dist;
+        const philName = PHILOSOPHIES[st.phil]?.name || st.phil;
+        const longDayName = DAY_NAMES[st.longDay] || "Sun";
+
+        const preferences = incPrefs
+          ? {
+              units: st.unit,
+              philosophy: philName,
+              distance: distLabel,
+              goalTime: st.time,
+              runsPerWeek: st.days,
+              longRunDay: longDayName,
+              maxLongRunMin: Number($("p-long-max")?.value) || 120,
+              easyCapMin: Number($("p-easy-cap")?.value) || 45,
+              easyHrCap: Number($("p-easy-hr")?.value) || 0,
+              commitments: ($("p-commitments")?.value || "").trim() || null,
+              nextRaceDate: ($("p-race-date")?.value || "").trim() || null,
+            }
+          : null;
+
+        const paceZones = incPrefs
+          ? {
+              vdot: zones.vdot,
+              easy: zones.easy.label,
+              marathon: zones.marathon.label,
+              threshold: zones.threshold.label,
+              interval: zones.interval.label,
+            }
+          : null;
+
+        const upcomingRuns = incCal
+          ? [
+              ...st.entries
+                .filter((e) => e.date >= todayIso)
+                .map((e) => ({ date: e.date, title: e.workout.name, source: "draft", mins: estimateWorkoutMinutes(e.workout) })),
+              ...(st.garminItems || [])
+                .filter((g) => g.itemType === "workout" && g.date >= todayIso)
+                .map((g) => ({ date: g.date, title: g.title, source: "garmin" })),
+            ]
+              .sort((a, b) => a.date.localeCompare(b.date))
+              .slice(0, 14)
+          : [];
+
+        const garminProfile =
+          incGarmin && st.garminConnected && st.garminProfile
+            ? {
+                vo2max: st.garminProfile.vo2max ?? null,
+                restingHr: st.garminProfile.restingHr ?? null,
+                weeklyKm: st.garminProfile.weeklyKm ?? null,
+              }
+            : null;
+
+        return { preferences, paceZones, upcomingRuns, garminProfile };
+      };
+
+      const renderCoachContext = () => {
+        const sumEl = $("c-context-summary");
+        const bodyEl = $("c-context-body");
+        if (!sumEl || !bodyEl) return;
+        const ctx = buildCoachContext();
+        const parts = [];
+        if (ctx.preferences) parts.push(`${ctx.preferences.distance} (${ctx.preferences.goalTime})`, `${ctx.preferences.runsPerWeek}/wk`);
+        if (ctx.upcomingRuns.length) parts.push(`${ctx.upcomingRuns.length} upcoming`);
+        if (ctx.garminProfile?.vo2max) parts.push(`VO2 ${ctx.garminProfile.vo2max}`);
+        sumEl.textContent = parts.length ? `Context sent to AI · ${parts.join(" · ")}` : "Context sent to AI · Minimal (date only)";
+
+        const lines = [];
+        if (ctx.preferences) {
+          lines.push(`Goal: ${ctx.preferences.distance} in ${ctx.preferences.goalTime} (${ctx.preferences.philosophy})`);
+          lines.push(`Schedule: ${ctx.preferences.runsPerWeek} runs/wk · Long run ${ctx.preferences.longRunDay} (max ${ctx.preferences.maxLongRunMin}m)`);
+          lines.push(`Zones (VDOT ${ctx.paceZones.vdot}): E ${ctx.paceZones.easy} | T ${ctx.paceZones.threshold} | I ${ctx.paceZones.interval}`);
+          if (ctx.preferences.commitments) lines.push(`Commitments: ${ctx.preferences.commitments}`);
+          if (ctx.preferences.nextRaceDate) lines.push(`Next A Race: ${ctx.preferences.nextRaceDate}`);
+        }
+        if (ctx.upcomingRuns.length) {
+          lines.push(`Upcoming on calendar (${ctx.upcomingRuns.length}):`);
+          ctx.upcomingRuns.slice(0, 6).forEach((r) => lines.push(`  • ${r.date}: ${r.title} (${r.source})`));
+          if (ctx.upcomingRuns.length > 6) lines.push(`  … +${ctx.upcomingRuns.length - 6} more`);
+        } else if ($("c-ctx-cal")?.checked) {
+          lines.push("Upcoming calendar: Empty (open schedule)");
+        }
+        if (ctx.garminProfile) {
+          const stats = [
+            ctx.garminProfile.vo2max ? `VO2max ${ctx.garminProfile.vo2max}` : "",
+            ctx.garminProfile.restingHr ? `RHR ${ctx.garminProfile.restingHr} bpm` : "",
+            ctx.garminProfile.weeklyKm != null ? `7d ${ctx.garminProfile.weeklyKm} km` : "",
+          ].filter(Boolean);
+          if (stats.length) lines.push(`Garmin: ${stats.join(" · ")}`);
+        }
+        bodyEl.textContent = lines.length ? lines.join("\n") : "Only today's date and your chat message will be sent.";
+      };
+
+      const updateApiKeyStatus = (fromPaste = false) => {
+        const keyEl = $("c-apikey");
+        const provEl = $("c-provider");
+        const statusEl = $("c-key-status");
+        if (!keyEl || !provEl || !statusEl) return;
+        const val = keyEl.value.trim();
+        statusEl.classList.remove("ok", "warn");
+        if (!val) {
+          statusEl.textContent = "No key pasted yet · stays in this browser tab only";
+          return;
+        }
+        let detected = null;
+        if (val.startsWith("AIza")) detected = "gemini";
+        else if (val.startsWith("sk-ant-")) detected = "anthropic";
+        else if (val.startsWith("sk-")) detected = "openai";
+
+        if (detected && provEl.value !== detected) {
+          provEl.value = detected;
+          syncCustomSelect(provEl);
+        }
+
+        const provLabel = provEl.value === "gemini" ? "Gemini" : provEl.value === "anthropic" ? "Claude" : "OpenAI";
+        if (val.length < 16) {
+          statusEl.classList.add("warn");
+          statusEl.textContent = `Key looks too short (${val.length} chars) — paste your full ${provLabel} API key`;
+          return;
+        }
+        const masked = `${val.slice(0, 6)}…${val.slice(-4)}`;
+        statusEl.classList.add("ok");
+        statusEl.textContent = `✓ ${provLabel} key ready (${masked}) · session only`;
+        if ($("c-key-help")) $("c-key-help").open = false;
+        if (fromPaste) showToast(`${provLabel} API key detected and ready ✓`);
+      };
+
       const renderCoachMsgs = () => {
         const box = $("coach-messages");
         if (!box) return;
@@ -2554,6 +2687,7 @@
               msg.applied = true;
               renderCoachMsgs();
               renderCalendar();
+              renderCoachContext();
               showToast("Saved coach workouts to your calendar ✓");
             } catch (err) {
               handleAuthUiError(err);
@@ -2565,27 +2699,50 @@
       if (coachDrawer && $("open-coach-drawer")) {
         $("open-coach-drawer").addEventListener("click", () => {
           coachDrawer.classList.remove("hidden");
+          updateApiKeyStatus(false);
+          renderCoachContext();
           renderCoachMsgs();
         });
         $("close-coach-drawer").addEventListener("click", () => coachDrawer.classList.add("hidden"));
+        $("c-apikey")?.addEventListener("input", () => updateApiKeyStatus(false));
+        $("c-apikey")?.addEventListener("paste", () => setTimeout(() => updateApiKeyStatus(true), 20));
+        $("c-provider")?.addEventListener("change", () => updateApiKeyStatus(false));
+        ["c-ctx-prefs", "c-ctx-cal", "c-ctx-garmin"].forEach((id) => $(id)?.addEventListener("change", renderCoachContext));
+
         $("coach-form").addEventListener("submit", async (e) => {
           e.preventDefault();
           const text = $("coach-input").value.trim();
           if (!text) return;
+          const apiKey = ($("c-apikey")?.value || "").trim();
+          if (apiKey.length < 8) {
+            updateApiKeyStatus(false);
+            showToast("Paste your API key above first");
+            $("c-apikey")?.focus();
+            return;
+          }
           coachMsgs.push({ role: "user", content: text });
           $("coach-input").value = "";
+          const sendBtn = $("coach-send-btn");
+          if (sendBtn) {
+            sendBtn.disabled = true;
+            sendBtn.textContent = "…";
+          }
           renderCoachMsgs();
           try {
             const token = window.OGCFirebase ? await window.OGCFirebase.getIdToken() : null;
             if (!token) return;
+            const ctx = buildCoachContext();
             const resp = await fetch("/api/coach", {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
               body: JSON.stringify({
                 provider: $("c-provider").value,
-                apiKey: $("c-apikey").value.trim(),
+                apiKey,
                 messages: coachMsgs.map((m) => ({ role: m.role, content: m.content })),
-                preferences: { units: st.unit, philosophy: st.phil, distance: st.dist, goalTime: st.time, runsPerWeek: st.days, longRunDay: st.longDay },
+                preferences: ctx.preferences,
+                zones: ctx.paceZones,
+                upcomingRuns: ctx.upcomingRuns,
+                garminProfile: ctx.garminProfile,
               }),
             });
             const data = await resp.json();
@@ -2596,6 +2753,11 @@
             handleAuthUiError(err);
             coachMsgs.push({ role: "assistant", content: err.message || "Could not reach coach right now." });
             renderCoachMsgs();
+          } finally {
+            if (sendBtn) {
+              sendBtn.disabled = false;
+              sendBtn.textContent = "Send";
+            }
           }
         });
       }

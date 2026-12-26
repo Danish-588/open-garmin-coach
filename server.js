@@ -211,7 +211,15 @@ async function callCoachProvider({ provider, apiKey, systemPrompt, messages }) {
 
 app.post("/api/coach", requireFirebaseUser, async (req, res) => {
   try {
-    const { messages = [], preferences = {}, provider = "gemini", apiKey = "" } = req.body || {};
+    const {
+      messages = [],
+      preferences = null,
+      zones = null,
+      upcomingRuns = [],
+      garminProfile = null,
+      provider = "gemini",
+      apiKey = "",
+    } = req.body || {};
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: "Please enter a message for your coach." });
     }
@@ -220,14 +228,22 @@ app.post("/api/coach", requireFirebaseUser, async (req, res) => {
     }
 
     const todayIso = new Date().toISOString().slice(0, 10);
-    const systemPrompt = [
+    const promptLines = [
       "You are an encouraging running coach inside Open Garmin Coach.",
       `Today is ${todayIso}.`,
-      "Respect the athlete preferences below.",
-      `PREFERENCES: ${JSON.stringify(preferences)}`,
+      "When the athlete asks to add, build, or adjust workouts, return structured Garmin-ready workouts in the 'add' array so they can add them to their calendar in one click. If they are just asking a question, return an empty 'add' array.",
+    ];
+    if (preferences) promptLines.push(`ATHLETE_PREFERENCES: ${JSON.stringify(preferences)}`);
+    if (zones) promptLines.push(`PACE_ZONES: ${JSON.stringify(zones)}`);
+    if (Array.isArray(upcomingRuns) && upcomingRuns.length) {
+      promptLines.push(`UPCOMING_CALENDAR: ${JSON.stringify(upcomingRuns.slice(0, 14))}`);
+    }
+    if (garminProfile) promptLines.push(`GARMIN_STATS: ${JSON.stringify(garminProfile)}`);
+    promptLines.push(
       "Respond ONLY with valid JSON matching:",
-      '{"reply":"2 to 3 sentence coaching response","add":[{"date":"YYYY-MM-DD","workout":{"name":"Title","description":"Note","type":"running","kind":"easy|quality|long","steps":[{"stepName":"Warmup","stepDescription":"Easy jog","endConditionType":"time","stepDuration":600,"stepType":"warmup","target":{"type":"no target","value":null,"unit":null}}]}}]}',
-    ].join("\n");
+      '{"reply":"2 to 3 sentence coaching response","add":[{"date":"YYYY-MM-DD","workout":{"name":"Title","description":"Note","type":"running","kind":"easy|quality|long","steps":[{"stepName":"Warmup","stepDescription":"Easy jog","endConditionType":"time","stepDuration":600,"stepType":"warmup","target":{"type":"no target","value":null,"unit":null}}]}}]}'
+    );
+    const systemPrompt = promptLines.join("\n");
 
     const raw = await callCoachProvider({
       provider: String(provider).toLowerCase(),
@@ -242,7 +258,7 @@ app.post("/api/coach", requireFirebaseUser, async (req, res) => {
     const parsed = JSON.parse(start >= 0 && end > start ? cleaned.slice(start, end + 1) : cleaned);
     return res.json({
       reply: String(parsed.reply || "Here is a suggested workout for your calendar."),
-      add: Array.isArray(parsed.add) ? parsed.add.slice(0, 14) : [],
+      add: Array.isArray(parsed.add) ? parsed.add.slice(0, 28) : [],
     });
   } catch (err) {
     return res.status(500).json({ error: err instanceof Error ? err.message : "Coach request failed" });
