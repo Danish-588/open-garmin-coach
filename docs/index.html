@@ -4,12 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Open Garmin Coach · Training built around your life</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230f5cc0'/></svg>" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <meta name="description" content="Unified running training studio. Build structured workouts step by step, personalize your week, explore coaching philosophies, and export straight to your Forerunner." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=18" />
+  <link rel="stylesheet" href="styles.css?v=19" />
 </head>
 <body data-page="home">
   <header class="nav">
@@ -94,20 +94,6 @@
             </div>
             <canvas id="watch-face-canvas" width="420" height="420" class="watch-canvas" aria-label="Live AMOLED workout display on Forerunner 965"></canvas>
           </div>
-        </div>
-
-        <div class="stage-controls-wrap">
-          <div class="watch-scroll-track" aria-hidden="true">
-            <div class="watch-scroll-fill" id="watch-scroll-fill"></div>
-          </div>
-          <div class="stage-controls" role="group" aria-label="Watch angle selector">
-            <button class="stage-pill" data-goto="0">Right</button>
-            <button class="stage-pill" data-goto="1">3/4 R</button>
-            <button class="stage-pill active" data-goto="2">Front</button>
-            <button class="stage-pill" data-goto="3">3/4 L</button>
-            <button class="stage-pill" data-goto="4">Left</button>
-          </div>
-          <span class="muted" style="font-size:11.5px;">Scroll or drag watch to rotate</span>
         </div>
       </div>
 
@@ -211,7 +197,7 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=18"></script>
-  <script defer src="app.js?v=18"></script>
+  <script type="module" src="firebase-client.js?v=19"></script>
+  <script defer src="app.js?v=19"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@ const path = require("path");
 const fs = require("fs");
 const express = require("express");
 const admin = require("firebase-admin");
+const { getFirestore } = require("firebase-admin/firestore");
 const garminBridge = require("./garmin-bridge");
 
 const app = express();
@@ -11,11 +12,11 @@ const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.K_SERVICE ? "0.0.0.0" : "127.0.0.1";
 const DOCS_DIR = path.join(__dirname, "docs");
 
-// Per-user in-memory Garmin sessions keyed by verified Firebase UID (never logged or persisted in plaintext)
+// Per-user in-memory Garmin session cache keyed by verified Firebase UID
 const garminSessions = new Map();
 const pendingMfaMap = new Map();
 
-// Initialize Firebase Admin SDK for verifying client ID tokens on protected API routes
+// Initialize Firebase Admin SDK for verifying client ID tokens & persisting per-user Garmin tokens in Firestore
 let firebaseConfig = {};
 try {
   firebaseConfig = JSON.parse(
@@ -25,8 +26,57 @@ try {
   firebaseConfig = {};
 }
 
+let adminDb = null;
 if (!admin.apps.length && firebaseConfig.projectId) {
   admin.initializeApp({ projectId: firebaseConfig.projectId });
+}
+if (admin.apps.length) {
+  adminDb = firebaseConfig.firestoreDatabaseId
+    ? getFirestore(admin.app(), firebaseConfig.firestoreDatabaseId)
+    : getFirestore(admin.app());
+}
+
+async function persistGarminToken(uid, session) {
+  if (!adminDb || !uid) return;
+  const token = garminBridge.exportGarthToken(session);
+  if (!token) return;
+  try {
+    await adminDb.collection("garmin_tokens").doc(uid).set({
+      garthToken: token,
+      updatedAt: Date.now(),
+    });
+  } catch (err) {
+    console.warn("Could not persist Garmin token to Firestore:", err?.message || err);
+  }
+}
+
+async function deletePersistedGarminToken(uid) {
+  if (!adminDb || !uid) return;
+  try {
+    await adminDb.collection("garmin_tokens").doc(uid).delete();
+  } catch {
+    // ignore
+  }
+}
+
+async function getOrRestoreGarminSession(uid) {
+  const cached = garminSessions.get(uid);
+  if (cached) return cached;
+  if (!adminDb || !uid) return null;
+  try {
+    const snap = await adminDb.collection("garmin_tokens").doc(uid).get();
+    if (!snap.exists) return null;
+    const raw = snap.data()?.garthToken;
+    if (!raw) return null;
+    const tokens = await garminBridge.importGarthToken(raw);
+    const session = { ...tokens, connectedAt: Date.now() };
+    session.profile = await garminBridge.fetchGarminProfile(session);
+    garminSessions.set(uid, session);
+    return session;
+  } catch (err) {
+    console.warn("Could not restore persisted Garmin token:", err?.message || err);
+    return null;
+  }
 }
 
 app.use(express.json({ limit: "1mb" }));
@@ -173,9 +223,19 @@ app.post("/api/coach", requireFirebaseUser, async (req, res) => {
 // ---------------- Garmin Connect API Routes (scoped per verified Firebase UID) ----------------
 
 app.get("/api/garmin/status", requireFirebaseUser, async (req, res) => {
-  const sess = garminSessions.get(req.user.uid);
+  const sess = await getOrRestoreGarminSession(req.user.uid);
   if (!sess) return res.json({ connected: false, profile: null });
-  return res.json({ connected: true, profile: sess.profile || null });
+  return res.json({
+    connected: true,
+    profile: sess.profile || null,
+    hasToken: true,
+  });
+});
+
+app.get("/api/garmin/export-token", requireFirebaseUser, async (req, res) => {
+  const sess = await getOrRestoreGarminSession(req.user.uid);
+  if (!sess) return res.status(401).json({ error: "Connect Garmin first." });
+  return res.json({ garthToken: garminBridge.exportGarthToken(sess) });
 });
 
 app.post("/api/garmin/login", requireFirebaseUser, async (req, res) => {
@@ -194,6 +254,7 @@ app.post("/api/garmin/login", requireFirebaseUser, async (req, res) => {
     session.profile = await garminBridge.fetchGarminProfile(session);
     garminSessions.set(req.user.uid, session);
     pendingMfaMap.delete(req.user.uid);
+    await persistGarminToken(req.user.uid, session);
     return res.json({ status: "connected", profile: session.profile });
   } catch (err) {
     return res.status(400).json({ error: err instanceof Error ? err.message : "Garmin sign in failed." });
@@ -214,6 +275,7 @@ app.post("/api/garmin/mfa", requireFirebaseUser, async (req, res) => {
     session.profile = await garminBridge.fetchGarminProfile(session);
     garminSessions.set(req.user.uid, session);
     pendingMfaMap.delete(req.user.uid);
+    await persistGarminToken(req.user.uid, session);
     return res.json({ status: "connected", profile: session.profile });
   } catch (err) {
     return res.status(400).json({ error: err instanceof Error ? err.message : "MFA verification failed." });
@@ -229,21 +291,23 @@ app.post("/api/garmin/import-token", requireFirebaseUser, async (req, res) => {
     session.profile = await garminBridge.fetchGarminProfile(session);
     garminSessions.set(req.user.uid, session);
     pendingMfaMap.delete(req.user.uid);
+    await persistGarminToken(req.user.uid, session);
     return res.json({ status: "connected", profile: session.profile });
   } catch (err) {
     return res.status(400).json({ error: err instanceof Error ? err.message : "Could not import Garmin token." });
   }
 });
 
-app.post("/api/garmin/disconnect", requireFirebaseUser, (req, res) => {
+app.post("/api/garmin/disconnect", requireFirebaseUser, async (req, res) => {
   garminSessions.delete(req.user.uid);
   pendingMfaMap.delete(req.user.uid);
+  await deletePersistedGarminToken(req.user.uid);
   return res.json({ ok: true });
 });
 
 app.get("/api/garmin/calendar", requireFirebaseUser, async (req, res) => {
   try {
-    const sess = garminSessions.get(req.user.uid);
+    const sess = await getOrRestoreGarminSession(req.user.uid);
     if (!sess) return res.status(401).json({ error: "Connect Garmin first to load your Garmin calendar." });
     const now = new Date();
     const year = Math.max(2015, Math.min(2035, Number(req.query.year) || now.getFullYear()));
@@ -257,7 +321,7 @@ app.get("/api/garmin/calendar", requireFirebaseUser, async (req, res) => {
 
 app.get("/api/garmin/workout/:workoutId", requireFirebaseUser, async (req, res) => {
   try {
-    const sess = garminSessions.get(req.user.uid);
+    const sess = await getOrRestoreGarminSession(req.user.uid);
     if (!sess) return res.status(401).json({ error: "Connect Garmin first to edit Garmin workouts." });
     const workout = await garminBridge.fetchGarminWorkout(sess, req.params.workoutId);
     return res.json({ workout });
@@ -268,7 +332,7 @@ app.get("/api/garmin/workout/:workoutId", requireFirebaseUser, async (req, res) 
 
 app.post("/api/garmin/push", requireFirebaseUser, async (req, res) => {
   try {
-    const sess = garminSessions.get(req.user.uid);
+    const sess = await getOrRestoreGarminSession(req.user.uid);
     if (!sess) return res.status(401).json({ error: "Connect Garmin first to send workouts to your watch." });
     const { workout, date = null } = req.body || {};
     if (!workout || !Array.isArray(workout.steps) || workout.steps.length === 0) {

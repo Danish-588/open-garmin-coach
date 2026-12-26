@@ -608,10 +608,16 @@ async function pushAndScheduleWorkout(session, workout, dateIso) {
   return { workoutId, date: dateIso || null };
 }
 
+function exportGarthToken(session) {
+  if (!session?.oauth1 || !session?.oauth2) return null;
+  return Buffer.from(JSON.stringify([session.oauth1, session.oauth2]), "utf8").toString("base64");
+}
+
 module.exports = {
   startGarminLogin,
   completeGarminMfa,
   importGarthToken,
+  exportGarthToken,
   fetchGarminProfile,
   fetchGarminCalendar,
   fetchGarminWorkout,

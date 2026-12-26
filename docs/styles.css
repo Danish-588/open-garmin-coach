@@ -948,6 +948,61 @@ select.ogc-native-hidden {
   color: var(--muted);
 }
 
+.ogc-select-menu.ogc-portaled {
+  position: fixed;
+  z-index: 9999;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.token-helper-box {
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.coach-key-help {
+  font-size: 12px;
+  color: var(--muted);
+}
+.coach-key-help summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+  user-select: none;
+}
+.coach-key-help ol {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  line-height: 1.45;
+}
+.coach-key-help a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.phil-suggested {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.phil-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+
 @media (max-width: 1024px) {
   .showcase-grid, .workouts-layout, .editorial-grid, .start-card, .calc-grid { grid-template-columns: 1fr; }
   .watch-sticky { position: relative; top: 0; }
@@ -959,17 +1014,31 @@ select.ogc-native-hidden {
 }
 
 @media (max-width: 680px) {
-  .nav-inner { padding: 9px 10px; gap: 4px; }
-  .brand { font-size: 12px; gap: 5px; }
-  .brand-mark { width: 16px; height: 16px; border-radius: 5px; }
+  .nav-inner { padding: 10px 12px; gap: 8px; flex-wrap: wrap; }
+  .brand { font-size: 13px; gap: 6px; }
+  .brand-mark { width: 18px; height: 18px; border-radius: 5px; }
   .brand-mark::after { inset: 3px; }
-  .nav-links { padding: 2px; gap: 1px; }
-  .nav-link { padding: 4px 6px; font-size: 11.5px; }
-  .nav-link[target="_blank"] { display: none; }
-  .nav-actions .btn { display: none; }
-  .icon-btn { width: 28px; height: 28px; font-size: 13px; }
+  .nav-links { padding: 2px; gap: 2px; margin-left: auto; }
+  .nav-link { padding: 5px 9px; font-size: 12px; }
+  .nav-actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .nav-actions .btn { display: inline-flex; padding: 6px 10px; font-size: 12px; }
+  .icon-btn { width: 32px; height: 32px; font-size: 14px; }
   .container { padding: 0 14px; }
+  .hero-fluid { padding: 40px 16px 12px; }
+  .watch-sticky { position: sticky; top: 102px; z-index: 2; padding-bottom: 8px; }
+  .watch-stage-seamless { max-width: 340px; margin: 0 auto; }
+  .showcase-steps { gap: 14vh; padding: 6vh 0 10vh; }
+  .story-step h2 { font-size: 28px; }
   .pathway-grid, .phil-grid, .fundamentals-grid, .prefs-bar, .step-grid { grid-template-columns: 1fr; }
-  .cal-cell { min-height: 76px; padding: 4px; }
+  .cal-toolbar { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .cal-cell { min-height: 70px; padding: 4px; }
   .cal-chip { font-size: 10px; padding: 3px 4px; }
+  .modal-card { padding: 20px; border-radius: 20px; }
 }

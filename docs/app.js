@@ -11,6 +11,7 @@
       name: "Jack Daniels (VDOT)",
       bestFor: "Data driven runners (5K to Marathon)",
       dist: [78, 10, 12],
+      suggested: ["5–6 days/wk", "2 quality + 1 long", "Long: 25–30% weekly"],
       summary: "Structured E, M, T, I, and R paces calibrated to your current race fitness.",
       points: [
         "Every training pace maps to a specific physiological adaptation across aerobic, threshold, and VO2max systems.",
@@ -24,6 +25,7 @@
       name: "Pete Pfitzinger",
       bestFor: "Experienced half & marathoners seeking aerobic depth",
       dist: [74, 16, 10],
+      suggested: ["5–7 days/wk", "1 medium-long + 1 quality", "Long: 90–150 min"],
       summary: "High aerobic volume anchored by midweek medium long runs and marathon pace finishes.",
       points: [
         "Builds deep fatigue resistance through steady 16 to 22 km midweek aerobic runs.",
@@ -37,6 +39,7 @@
       name: "Hal Higdon",
       bestFor: "First time racers & busy schedules",
       dist: [85, 10, 5],
+      suggested: ["3–4 days/wk", "1–2 cross-train days", "Step-back every 3rd wk"],
       summary: "Accessible, low stress weekly progression built around consistent easy mileage.",
       points: [
         "Prioritizes arriving healthy at the start line over complex interval prescriptions.",
@@ -50,6 +53,7 @@
       name: "80/20 Polarized",
       bestFor: "Runners who plateau from running moderate every day",
       dist: [80, 4, 16],
+      suggested: ["4–6 days/wk", "2 crisp hard days", "80% strict Zone 2"],
       summary: "80% truly easy aerobic volume paired with 20% crisp high intensity work.",
       points: [
         "Eliminates the gray zone where runs are too fast to recover from and too slow to sharpen speed.",
@@ -63,6 +67,7 @@
       name: "Hansons Method",
       bestFor: "Marathoners who prefer shorter long runs & steady rhythm",
       dist: [72, 18, 10],
+      suggested: ["6 days/wk", "Speed + MP Tempo + Long", "Long capped at 26 km"],
       summary: "Cumulative fatigue with consistent weekly tempo work and capped long runs.",
       points: [
         "Teaches your legs to hold marathon pace on tired legs rather than relying on 3+ hour long runs.",
@@ -76,6 +81,7 @@
       name: "Norwegian Singles",
       bestFor: "High consistency runners maximizing threshold volume",
       dist: [75, 22, 3],
+      suggested: ["6–7 days/wk", "2–3 sub-threshold days", "Short 60s float rests"],
       summary: "Controlled subthreshold repeats that deliver huge aerobic stimulus with low fatigue.",
       points: [
         "Replaces all out track sessions with controlled threshold reps slightly slower than one hour race pace.",
@@ -89,6 +95,7 @@
       name: "Trail & Ultra",
       bestFor: "Hilly races, 50K+ ultras, and effort based runners",
       dist: [82, 12, 6],
+      suggested: ["4–6 days/wk", "Back-to-back weekend runs", "Effort / HR on climbs"],
       summary: "Time on feet endurance, sustained uphill strength, and heart rate effort pacing.",
       points: [
         "Prescribes workouts by duration and heart rate effort rather than flat road pace.",
@@ -614,11 +621,11 @@
         if (faceCanvas) {
           const deg = frameAngles[lo] * (1 - frac) + frameAngles[hi] * frac;
           const rad = (deg * Math.PI) / 180;
-          const shiftX = Math.sin(rad) * 14;
-          const scaleX = Math.max(0.45, Math.cos(rad));
-          const faceOp = Math.max(0, 1 - Math.abs(deg) / 76);
+          const shiftX = Math.sin(rad) * 24;
+          const scaleX = Math.max(0.42, Math.cos(rad));
+          const faceOp = Math.max(0, 1 - Math.abs(deg) / 74);
           faceCanvas.style.opacity = faceOp.toFixed(3);
-          faceCanvas.style.transform = `translate(calc(-50% + ${shiftX.toFixed(1)}px), -50.4%) perspective(520px) rotateY(${(-deg * 0.72).toFixed(1)}deg) scaleX(${scaleX.toFixed(3)})`;
+          faceCanvas.style.transform = `translate(calc(-50% + ${shiftX.toFixed(1)}px), -50.4%) perspective(540px) rotateY(${(deg * 0.78).toFixed(1)}deg) scaleX(${scaleX.toFixed(3)})`;
         }
 
         const pillIdx = Math.min(pills.length - 1, Math.round(clamped * (pills.length - 1)));
@@ -2117,6 +2124,26 @@
           }
         });
 
+        $("gm-copy-token-btn")?.addEventListener("click", async () => {
+          try {
+            const data = await garminAuthedFetch("/api/garmin/export-token");
+            if (data?.garthToken) {
+              await navigator.clipboard.writeText(data.garthToken);
+              showToast("Copied Garmin session token ✓");
+            }
+          } catch (err) {
+            showToast(err.message || "Could not copy token");
+          }
+        });
+
+        $("gm-copy-uvx-inline")?.addEventListener("click", async (ev) => {
+          await navigator.clipboard.writeText(
+            "uvx --from git+https://github.com/Danish-588/open-garmin-coach.git open-garmin-coach login --export-token"
+          );
+          ev.target.textContent = "Copied ✓";
+          setTimeout(() => (ev.target.textContent = "Copy"), 1800);
+        });
+
         $("gm-disconnect-btn")?.addEventListener("click", async () => {
           try {
             await garminAuthedFetch("/api/garmin/disconnect", { method: "POST" });
@@ -2290,6 +2317,9 @@
                 <span class="phil-meta">${esc(p.bestFor)}</span>
                 <h3>${esc(p.name)}</h3>
               </div>
+              <div class="phil-suggested">
+                ${(p.suggested || []).map((tag) => `<span class="phil-tag mono">${esc(tag)}</span>`).join("")}
+              </div>
               <div>
                 <div class="intensity-bar" title="Easy ${p.dist[0]}% / Moderate ${p.dist[1]}% / Hard ${p.dist[2]}%">
                   <div class="ib-easy" style="width:${p.dist[0]}%"></div>
@@ -2402,15 +2432,23 @@
       renderRaceCalc();
     }
 
-    /* -------- COHESIVE CUSTOM DROPDOWN ENHANCER -------- */
+    /* -------- COHESIVE CUSTOM DROPDOWN ENHANCER (PORTALED TO BODY) -------- */
     let _ogcSelectGlobalBound = false;
-    function closeAllCustomSelects(except = null) {
-      document.querySelectorAll(".ogc-select.open").forEach((el) => {
-        if (el !== except) {
-          el.classList.remove("open", "drop-up");
-          el.querySelector(".ogc-select-trigger")?.setAttribute("aria-expanded", "false");
-        }
-      });
+    let _ogcOpenMenuState = null;
+
+    function closeAllCustomSelects(exceptWrap = null) {
+      if (_ogcOpenMenuState && _ogcOpenMenuState.wrap !== exceptWrap) {
+        const { wrap, menu, trigger } = _ogcOpenMenuState;
+        wrap.classList.remove("open", "drop-up");
+        trigger.setAttribute("aria-expanded", "false");
+        menu.classList.remove("ogc-portaled");
+        menu.style.top = "";
+        menu.style.left = "";
+        menu.style.width = "";
+        menu.style.minWidth = "";
+        wrap.appendChild(menu);
+        _ogcOpenMenuState = null;
+      }
     }
 
     function syncCustomSelect(sel) {
@@ -2426,11 +2464,21 @@
       if (!_ogcSelectGlobalBound) {
         _ogcSelectGlobalBound = true;
         document.addEventListener("click", (e) => {
-          if (!e.target.closest(".ogc-select")) closeAllCustomSelects();
+          if (!e.target.closest(".ogc-select") && !e.target.closest(".ogc-select-menu")) {
+            closeAllCustomSelects();
+          }
         });
         document.addEventListener("keydown", (e) => {
           if (e.key === "Escape") closeAllCustomSelects();
         });
+        window.addEventListener("resize", () => closeAllCustomSelects(), { passive: true });
+        window.addEventListener(
+          "scroll",
+          (e) => {
+            if (_ogcOpenMenuState && e.target !== _ogcOpenMenuState.menu) closeAllCustomSelects();
+          },
+          { passive: true, capture: true }
+        );
       }
 
       root.querySelectorAll("select").forEach((sel) => {
@@ -2497,17 +2545,26 @@
         trigger.addEventListener("click", (ev) => {
           ev.stopPropagation();
           const willOpen = !wrap.classList.contains("open");
-          closeAllCustomSelects(wrap);
+          closeAllCustomSelects();
           if (willOpen) {
             sync();
             const rect = trigger.getBoundingClientRect();
+            const menuWidth = Math.max(rect.width, 130);
+            document.body.appendChild(menu);
+            menu.classList.add("ogc-portaled");
+            menu.style.minWidth = `${menuWidth}px`;
+            menu.style.width = `${menuWidth}px`;
+            const menuH = Math.min(248, menu.scrollHeight || 180);
             const spaceBelow = window.innerHeight - rect.bottom;
-            wrap.classList.toggle("drop-up", spaceBelow < 220 && rect.top > 220);
+            const openUp = spaceBelow < menuH + 14 && rect.top > menuH + 14;
+            const topPos = openUp ? Math.max(8, rect.top - menuH - 6) : Math.min(window.innerHeight - menuH - 8, rect.bottom + 6);
+            const leftPos = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.left));
+            menu.style.top = `${topPos}px`;
+            menu.style.left = `${leftPos}px`;
+            wrap.classList.toggle("drop-up", openUp);
             wrap.classList.add("open");
             trigger.setAttribute("aria-expanded", "true");
-          } else {
-            wrap.classList.remove("open", "drop-up");
-            trigger.setAttribute("aria-expanded", "false");
+            _ogcOpenMenuState = { wrap, menu, trigger };
           }
         });
       });
