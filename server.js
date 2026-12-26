@@ -381,6 +381,17 @@ app.get("/api/garmin/workout/:workoutId", requireFirebaseUser, async (req, res) 
   }
 });
 
+app.get("/api/garmin/activity/:activityId", requireFirebaseUser, async (req, res) => {
+  try {
+    const sess = await getOrRestoreGarminSession(req.user.uid);
+    if (!sess) return res.status(401).json({ error: "Connect Garmin first to view activity details." });
+    const activity = await garminBridge.fetchGarminActivity(sess, req.params.activityId);
+    return res.json({ activity });
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : "Could not load Garmin activity." });
+  }
+});
+
 app.post("/api/garmin/push", requireFirebaseUser, async (req, res) => {
   try {
     const sess = await getOrRestoreGarminSession(req.user.uid);

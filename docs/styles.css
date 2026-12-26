@@ -1252,6 +1252,33 @@ select.ogc-native-hidden {
   border: 1px solid var(--border);
 }
 
+.activity-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.activity-stat {
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.activity-stat-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.activity-stat-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
 .coach-key-help {
   font-size: 12px;
   color: var(--muted);

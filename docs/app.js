@@ -1438,19 +1438,26 @@
               .map((g) => {
                 const meta = g.distanceKm ? `${g.distanceKm}k` : g.durationSecs ? `${Math.round(g.durationSecs / 60)}m` : "Garmin";
                 const isScheduled = g.itemType === "workout" && g.garminId;
+                const isActivity = g.itemType === "activity" && g.garminId;
                 const bulkKey = isScheduled ? `g:${g.garminId}` : "";
                 const isBulkSel = st.bulkMode && bulkKey && st.bulkSelected.has(bulkKey);
                 const selCls = isBulkSel ? " bulk-selected" : "";
                 const gAttr = [
                   g.workoutId ? `data-gwid="${esc(g.workoutId)}"` : "",
                   isScheduled ? `data-gsid="${esc(g.garminId)}"` : "",
+                  isActivity ? `data-gaid="${esc(g.garminId)}"` : "",
                   `data-gdate="${esc(g.date)}"`,
                   `data-gtitle="${esc(g.title)}"`,
                 ]
                   .filter(Boolean)
                   .join(" ");
                 const prefix = st.bulkMode && isScheduled ? (isBulkSel ? "☑ " : "☐ ") : g.workoutId ? "✎ " : "✓ ";
-                return `<div class="cal-chip garmin-done${selCls}" ${gAttr} title="${g.workoutId ? "Click to load & edit this Garmin workout" : `Synced from Garmin Connect: ${esc(g.title)}`}">
+                const tip = g.workoutId
+                  ? "Click to load & edit this Garmin workout"
+                  : isActivity
+                    ? "Click to view completed run details"
+                    : `Synced from Garmin Connect: ${esc(g.title)}`;
+                return `<div class="cal-chip garmin-done${selCls}" ${gAttr} title="${tip}">
                   <span class="cal-chip-title">${prefix}${esc(g.title)}</span>
                   <span class="cal-chip-meta mono">${esc(meta)}</span>
                 </div>`;
@@ -1479,6 +1486,104 @@
           .join("");
 
         renderConsistencyHeatmap();
+
+        const openActivityModal = async (gaid, cachedItem) => {
+          const modal = $("activity-modal");
+          if (!modal) return;
+          const renderStats = (a) => {
+            $("act-title").textContent = a.title || "Completed Run";
+            const subParts = [a.date || "", a.startTime || "", a.sport ? String(a.sport).replace(/_/g, " ") : ""].filter(Boolean);
+            $("act-sub").textContent = subParts.join(" · ");
+            const distText =
+              a.distanceKm != null
+                ? st.unit === "mi"
+                  ? `${(a.distanceKm * 0.621371).toFixed(2)} mi`
+                  : `${a.distanceKm.toFixed(2)} km`
+                : "—";
+            const durText = a.durationSecs ? formatDurationHMS(a.durationSecs) : "—";
+            let paceText = "—";
+            if (a.avgSpeedMps && a.avgSpeedMps > 0) {
+              paceText = formatPace(1000 / (a.avgSpeedMps * 60), st.unit);
+            } else if (a.distanceKm && a.durationSecs && a.distanceKm > 0) {
+              paceText = formatPace(a.durationSecs / 60 / a.distanceKm, st.unit);
+            }
+            const hrText = a.avgHr ? `${a.avgHr}${a.maxHr ? ` / ${a.maxHr}` : ""} bpm` : a._loading ? "…" : "—";
+            const elevText = a.elevationGainM != null ? `${a.elevationGainM} m` : a._loading ? "…" : "—";
+            const cadOrTe = a.avgCadence
+              ? `${a.avgCadence} spm`
+              : a.aerobicEffect != null
+                ? `TE ${a.aerobicEffect}`
+                : a._loading
+                  ? "…"
+                  : "—";
+            const cadLabel = a.avgCadence ? "Cadence" : "Training Effect";
+            const cards = [
+              ["Distance", distText],
+              ["Duration", durText],
+              ["Avg Pace", paceText],
+              ["Avg / Max HR", hrText],
+              ["Elevation", elevText],
+              [cadLabel, cadOrTe],
+            ];
+            $("act-stats").innerHTML = cards
+              .map(([lbl, val]) => `<div class="activity-stat"><span class="activity-stat-label">${esc(lbl)}</span><span class="activity-stat-val mono">${esc(val)}</span></div>`)
+              .join("");
+            const notesEl = $("act-notes");
+            if (notesEl) {
+              notesEl.textContent = a.description || "";
+              notesEl.classList.toggle("hidden", !a.description);
+            }
+            const linkEl = $("act-garmin-link");
+            if (linkEl) linkEl.href = a.garminUrl || `https://connect.garmin.com/modern/activity/${gaid}`;
+          };
+
+          renderStats({
+            title: cachedItem?.title || "Completed Run",
+            date: cachedItem?.date || "",
+            sport: cachedItem?.sport || "running",
+            distanceKm: cachedItem?.distanceKm ?? null,
+            durationSecs: cachedItem?.durationSecs ?? null,
+            garminUrl: `https://connect.garmin.com/modern/activity/${gaid}`,
+            _loading: true,
+          });
+          modal.classList.remove("hidden");
+
+          if (!modal.dataset.bound) {
+            modal.dataset.bound = "1";
+            const close = () => modal.classList.add("hidden");
+            $("close-activity-modal")?.addEventListener("click", close);
+            $("act-close-btn")?.addEventListener("click", close);
+            modal.addEventListener("click", (e) => {
+              if (e.target === modal) close();
+            });
+            document.addEventListener("keydown", (e) => {
+              if (e.key === "Escape") close();
+            });
+          }
+
+          try {
+            const data = await garminAuthedFetch(`/api/garmin/activity/${encodeURIComponent(gaid)}`);
+            if (data?.activity) renderStats(data.activity);
+          } catch {
+            renderStats({
+              title: cachedItem?.title || "Completed Run",
+              date: cachedItem?.date || "",
+              sport: cachedItem?.sport || "running",
+              distanceKm: cachedItem?.distanceKm ?? null,
+              durationSecs: cachedItem?.durationSecs ?? null,
+              garminUrl: `https://connect.garmin.com/modern/activity/${gaid}`,
+            });
+          }
+        };
+
+        grid.querySelectorAll(".cal-chip[data-gaid]").forEach((chip) => {
+          chip.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const gaid = chip.dataset.gaid;
+            const cached = (st.garminItems || []).find((g) => String(g.garminId) === String(gaid) && g.itemType === "activity");
+            openActivityModal(gaid, cached);
+          });
+        });
 
         grid.querySelectorAll(".cal-chip[data-gwid], .cal-chip[data-gsid]").forEach((chip) => {
           chip.addEventListener("click", async (ev) => {

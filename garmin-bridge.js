@@ -643,6 +643,38 @@ async function unscheduleGarminWorkout(session, scheduleId) {
   return { ok: true, scheduleId: safeId };
 }
 
+async function fetchGarminActivity(session, activityId) {
+  const safeId = String(activityId || "").replace(/[^0-9]/g, "");
+  if (!safeId) throw new Error("Invalid Garmin activity ID.");
+  const data = await garminApi(session, `/activity-service/activity/${safeId}`);
+  const s = data?.summaryDTO || data || {};
+  const distM = Number(s.distance || data?.distance || 0);
+  const durSecs = Number(s.duration || data?.duration || 0);
+  const movingSecs = Number(s.movingDuration || durSecs || 0);
+  const avgSpeed = Number(s.averageSpeed || data?.averageSpeed || (durSecs > 0 && distM > 0 ? distM / durSecs : 0));
+  const startLocal = String(s.startTimeLocal || data?.startTimeLocal || "");
+  return {
+    activityId: safeId,
+    title: data?.activityName || s.activityName || "Completed Run",
+    date: startLocal ? startLocal.slice(0, 10) : null,
+    startTime: startLocal ? startLocal.slice(11, 16) : null,
+    sport: data?.activityTypeDTO?.typeKey || "running",
+    distanceKm: distM > 0 ? Math.round((distM / 1000) * 100) / 100 : null,
+    durationSecs: durSecs > 0 ? Math.round(durSecs) : null,
+    movingDurationSecs: movingSecs > 0 ? Math.round(movingSecs) : null,
+    avgSpeedMps: avgSpeed > 0 ? avgSpeed : null,
+    avgHr: s.averageHR ? Math.round(Number(s.averageHR)) : null,
+    maxHr: s.maxHR ? Math.round(Number(s.maxHR)) : null,
+    elevationGainM: s.elevationGain != null ? Math.round(Number(s.elevationGain)) : null,
+    calories: s.calories ? Math.round(Number(s.calories)) : null,
+    avgCadence: s.averageRunCadence ? Math.round(Number(s.averageRunCadence)) : null,
+    aerobicEffect: s.trainingEffect != null ? Math.round(Number(s.trainingEffect) * 10) / 10 : null,
+    trainingEffectLabel: s.trainingEffectLabel || null,
+    description: data?.description || null,
+    garminUrl: `https://connect.garmin.com/modern/activity/${safeId}`,
+  };
+}
+
 function exportGarthToken(session) {
   if (!session?.oauth1 || !session?.oauth2) return null;
   return Buffer.from(JSON.stringify([session.oauth1, session.oauth2]), "utf8").toString("base64");
@@ -656,6 +688,7 @@ module.exports = {
   fetchGarminProfile,
   fetchGarminCalendar,
   fetchGarminWorkout,
+  fetchGarminActivity,
   pushAndScheduleWorkout,
   unscheduleGarminWorkout,
   buildGarminWorkoutPayload,
