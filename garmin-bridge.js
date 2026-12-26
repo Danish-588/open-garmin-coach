@@ -608,6 +608,13 @@ async function pushAndScheduleWorkout(session, workout, dateIso) {
   return { workoutId, date: dateIso || null };
 }
 
+async function unscheduleGarminWorkout(session, scheduleId) {
+  const safeId = String(scheduleId || "").replace(/[^0-9]/g, "");
+  if (!safeId) throw new Error("Invalid Garmin schedule ID.");
+  await garminApi(session, `/workout-service/schedule/${safeId}`, { method: "DELETE" });
+  return { ok: true, scheduleId: safeId };
+}
+
 function exportGarthToken(session) {
   if (!session?.oauth1 || !session?.oauth2) return null;
   return Buffer.from(JSON.stringify([session.oauth1, session.oauth2]), "utf8").toString("base64");
@@ -622,5 +629,6 @@ module.exports = {
   fetchGarminCalendar,
   fetchGarminWorkout,
   pushAndScheduleWorkout,
+  unscheduleGarminWorkout,
   buildGarminWorkoutPayload,
 };

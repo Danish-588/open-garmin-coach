@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
 </head>
 <body data-page="workouts">
   <header class="nav">
@@ -163,6 +163,15 @@
           <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
         </div>
         <div id="w-cal-grid" class="cal-grid"></div>
+
+        <!-- 16 WEEK RUNNING CONSISTENCY HEATMAP -->
+        <div class="heatmap-wrap" aria-label="16 week running consistency">
+          <div class="heatmap-head">
+            <span style="font-size:12px;font-weight:600;">16 Week Consistency</span>
+            <span id="w-heatmap-meta" class="mono muted" style="font-size:11.5px;">0 runs logged</span>
+          </div>
+          <div id="w-heatmap-grid" class="heatmap-grid"></div>
+        </div>
       </div>
 
       <!-- SMOOTH VISUAL STEP BUILDER -->
@@ -232,8 +241,8 @@
         <div class="builder-actions">
           <button id="b-save-btn" class="btn btn-primary btn-sm" style="flex:1;">Save to Calendar</button>
           <button id="b-push-garmin-btn" class="btn btn-secondary btn-sm">Send to Watch</button>
-          <button id="b-copy-json" class="btn btn-secondary btn-sm">Copy JSON</button>
-          <button id="b-copy-prompt" class="btn btn-secondary btn-sm">Copy AI Prompt</button>
+          <button id="b-download-fit-btn" class="btn btn-secondary btn-sm" title="Download Garmin .FIT workout file">Download .FIT</button>
+          <button id="b-copy-json" class="btn btn-ghost btn-sm">Copy JSON</button>
         </div>
 
         <details>
@@ -320,29 +329,33 @@
     <div class="modal-card" style="max-width:560px;">
       <div class="modal-head">
         <div>
-          <h2 id="pa-title">Paste Workout from AI</h2>
-          <p class="muted" style="font-size:12.5px;margin-top:2px;">Ask ChatGPT, Claude, or Gemini to build your run or full week, then paste the reply here.</p>
+          <h2 id="pa-title">Import from AI or Shorthand</h2>
+          <p class="muted" style="font-size:12.5px;margin-top:2px;">Paste a reply from ChatGPT/Claude/Gemini, or type simple lines like <code class="mono">4x (6m @ threshold, 1m @ jog)</code>.</p>
         </div>
         <button id="close-paste-ai-modal" class="icon-btn" aria-label="Close">✕</button>
       </div>
 
       <div class="token-helper-box" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
         <div>
-          <strong style="font-size:12.5px;display:block;">Step 1 · Copy our ready made prompt</strong>
-          <span class="muted" style="font-size:11.5px;">Paste it into ChatGPT, Claude, or Gemini and tell it what run or week you want.</span>
+          <strong style="font-size:12.5px;display:block;">Want your AI to interview you first?</strong>
+          <span class="muted" style="font-size:11.5px;">Copy this short prompt into ChatGPT, Claude, or Gemini — it asks about your schedule first.</span>
         </div>
         <button id="pa-copy-prompt-btn" type="button" class="btn btn-secondary btn-xs">Copy AI Prompt</button>
       </div>
 
       <form id="pa-form" style="display:flex;flex-direction:column;gap:10px;">
         <div style="display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:10px;align-items:end;">
-          <span style="font-size:12px;font-weight:600;color:var(--muted);">Step 2 · Paste the AI reply below</span>
+          <span style="font-size:12px;font-weight:600;color:var(--muted);">Paste JSON or plain-text workout shorthand</span>
           <label class="field">
             <span>Fallback Date</span>
             <input id="pa-default-date" type="date" />
           </label>
         </div>
-        <textarea id="pa-json-input" rows="7" class="mono" style="font-size:11.5px;" placeholder='Paste JSON here (single workout or full week plan — markdown code fences are fine)…'></textarea>
+        <textarea id="pa-json-input" rows="7" class="mono" style="font-size:11.5px;" placeholder="Example shorthand (or paste JSON):
+Threshold Cruise 4x6m
+warmup 10m @ easy
+4x (6m @ threshold, 1m @ jog)
+cooldown 10m @ easy"></textarea>
         <div id="pa-error" class="gm-error hidden" role="alert"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
           <button type="submit" class="btn btn-primary btn-sm">Add to Calendar</button>
@@ -443,7 +456,7 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script type="module" src="firebase-client.js?v=22"></script>
-  <script defer src="app.js?v=22"></script>
+  <script type="module" src="firebase-client.js?v=23"></script>
+  <script defer src="app.js?v=23"></script>
 </body>
 </html>

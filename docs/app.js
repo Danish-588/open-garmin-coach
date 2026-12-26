@@ -19,6 +19,7 @@
         "Adjusts paces upward only after proving fitness in a race or time trial.",
       ],
       signature: "4x6 min at Threshold (60s jog rest) · 10m Warmup & Cooldown",
+      source: { label: "Daniels' Running Formula · VDOT", url: "https://vdoto2.com/" },
     },
     pfitzinger: {
       id: "pfitzinger",
@@ -33,6 +34,7 @@
         "Structured mesocycles progress cleanly from endurance to race specific sharpening.",
       ],
       signature: "Long Run with final 25% at Marathon Pace",
+      source: { label: "Advanced Marathoning · Pfitzinger", url: "https://pfitzinger.com/" },
     },
     higdon: {
       id: "higdon",
@@ -47,6 +49,7 @@
         "Pairs naturally with one or two cross training or strength days each week.",
       ],
       signature: "Steady conversational weekend long run + 3 easy midweek runs",
+      source: { label: "Hal Higdon Training Programs", url: "https://www.halhigdon.com/" },
     },
     polarized: {
       id: "polarized",
@@ -61,6 +64,7 @@
         "Backed by elite endurance intensity distribution research across running, cycling, and skiing.",
       ],
       signature: "5x3 min at 5K effort (2m easy jog) surrounded by Zone 2 easy days",
+      source: { label: "80/20 Endurance", url: "https://www.8020endurance.com/" },
     },
     hansons: {
       id: "hansons",
@@ -75,6 +79,7 @@
         "Dedicated weekly goal pace tempo locks in race rhythm and fueling habits.",
       ],
       signature: "10 to 13 km steady Marathon Pace Tempo inside a 6 day rhythm",
+      source: { label: "Hansons Marathon Method", url: "https://hansons-running.com/" },
     },
     norwegian: {
       id: "norwegian",
@@ -89,6 +94,7 @@
         "Allows two to three quality sessions per week while feeling surprisingly fresh.",
       ],
       signature: "5x6 min at Subthreshold (60s float) · Strictly controlled",
+      source: { label: "Marius Bakken · The Norwegian Model", url: "https://www.mariusbakken.com/the-norwegian-model.html" },
     },
     trail: {
       id: "trail",
@@ -103,6 +109,7 @@
         "Rehearses nutrition (60g+ carbs/hr), hydration, and gear on long weekend outings.",
       ],
       signature: "6x3 min Sustained Uphill Climbs (jog down) + Weekend endurance",
+      source: { label: "CTS Ultrarunning & Trail Training", url: "https://trainright.com/ultrarunning/" },
     },
   };
 
@@ -484,6 +491,402 @@
     }
     lines.push("END:VCALENDAR");
     return lines.join("\r\n") + "\r\n";
+  }
+
+  /* -------- PLAIN-TEXT WORKOUT SHORTHAND PARSER -------- */
+  function parseWorkoutShorthand(rawText, zones, fallbackDate) {
+    const z = zones || calculateZones({ distanceKey: "half" });
+    const parseTarget = (targetStr) => {
+      const t = String(targetStr || "").trim().toLowerCase();
+      if (!t || /^(open|none|no target|jog|walk|recovery|rest|easy jog|float)$/.test(t)) {
+        return { type: "no target", value: null, unit: null };
+      }
+      const hrMatch = t.match(/(\d{2,3})\s*[-–to]+\s*(\d{2,3})\s*bpm/);
+      if (hrMatch) {
+        return { type: "heart rate", value: [Number(hrMatch[1]), Number(hrMatch[2])], unit: "bpm" };
+      }
+      const paceRange = t.match(/(\d{1,2}):(\d{2})\s*[-–to]+\s*(\d{1,2}):(\d{2})(?:\s*\/?\s*(mi|mile|km))?/);
+      if (paceRange) {
+        const p1 = Number(paceRange[1]) + Number(paceRange[2]) / 60;
+        const p2 = Number(paceRange[3]) + Number(paceRange[4]) / 60;
+        const u = paceRange[5] && paceRange[5].startsWith("mi") ? "min_per_mi" : "min_per_km";
+        return { type: "pace", value: [+Math.min(p1, p2).toFixed(2), +Math.max(p1, p2).toFixed(2)], unit: u };
+      }
+      const singlePace = t.match(/(\d{1,2}):(\d{2})(?:\s*\/?\s*(mi|mile|km))?/);
+      if (singlePace) {
+        const p = Number(singlePace[1]) + Number(singlePace[2]) / 60;
+        const u = singlePace[3] && singlePace[3].startsWith("mi") ? "min_per_mi" : "min_per_km";
+        return { type: "pace", value: [+(p - 0.1).toFixed(2), +(p + 0.1).toFixed(2)], unit: u };
+      }
+      if (/^(easy|e|z2|zone\s*2|aerobic|conversational)/.test(t)) {
+        return { type: "pace", value: [...z.easy.range], unit: "min_per_km" };
+      }
+      if (/^(marathon|mp|m\b|steady)/.test(t)) {
+        return { type: "pace", value: [...z.marathon.range], unit: "min_per_km" };
+      }
+      if (/^(threshold|tempo|sub-?threshold|lt|t\b|cruise|hm|half)/.test(t)) {
+        return { type: "pace", value: [...z.threshold.range], unit: "min_per_km" };
+      }
+      if (/^(interval|vo2|5k|i\b|hard|10k)/.test(t)) {
+        return { type: "pace", value: [...z.interval.range], unit: "min_per_km" };
+      }
+      if (/^(rep|repetition|r\b|stride|fast)/.test(t)) {
+        return { type: "pace", value: [...z.repetition.range], unit: "min_per_km" };
+      }
+      return { type: "no target", value: null, unit: null };
+    };
+
+    const parseSingleStep = (rawLine, defaultType = "interval") => {
+      const line = String(rawLine || "").replace(/^(?:[-*•]\s*|\d+[.)]\s+)/, "").trim();
+      if (!line) return null;
+      const atIdx = line.indexOf("@");
+      const left = (atIdx >= 0 ? line.slice(0, atIdx) : line).trim();
+      const targetRaw = atIdx >= 0 ? line.slice(atIdx + 1).trim() : "";
+
+      const lowerLeft = left.toLowerCase();
+      let stepType = defaultType;
+      if (/^(warm[\s-]?up|wu)\b/.test(lowerLeft)) stepType = "warmup";
+      else if (/^(cool[\s-]?down|cd)\b/.test(lowerLeft)) stepType = "cooldown";
+      else if (/^(rec(?:overy)?|jog|float)\b/.test(lowerLeft)) stepType = "recovery";
+      else if (/^(rest|walk|stand)\b/.test(lowerLeft)) stepType = "rest";
+      else if (targetRaw && /^(jog|walk|recovery|rest)$/i.test(targetRaw)) stepType = "recovery";
+
+      const durMatch = left.match(/(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|mins?|minutes?|m|secs?|seconds?|s|km|k|miles?|mi|meters?|metres?)\b/i);
+      if (!durMatch) return null;
+      const val = parseFloat(durMatch[1]);
+      const unitRaw = durMatch[2].toLowerCase();
+
+      let endConditionType = "time";
+      let stepDuration = null;
+      let stepDistance = null;
+      let distanceUnit = null;
+
+      if (/^(h|hr|hrs|hour|hours)$/.test(unitRaw)) {
+        stepDuration = Math.round(val * 3600);
+      } else if (/^(min|mins|minute|minutes)$/.test(unitRaw)) {
+        stepDuration = Math.round(val * 60);
+      } else if (/^(s|sec|secs|second|seconds)$/.test(unitRaw)) {
+        stepDuration = Math.round(val);
+      } else if (unitRaw === "m") {
+        if (val >= 100) {
+          endConditionType = "distance";
+          stepDistance = Math.round(val);
+          distanceUnit = "m";
+        } else {
+          stepDuration = Math.round(val * 60);
+        }
+      } else if (/^(k|km)$/.test(unitRaw)) {
+        endConditionType = "distance";
+        stepDistance = Math.round(val * 100) / 100;
+        distanceUnit = "km";
+      } else if (/^(mi|mile|miles)$/.test(unitRaw)) {
+        endConditionType = "distance";
+        stepDistance = Math.round(val * 100) / 100;
+        distanceUnit = "mile";
+      } else if (/^(meter|meters|metre|metres)$/.test(unitRaw)) {
+        endConditionType = "distance";
+        stepDistance = Math.round(val);
+        distanceUnit = "m";
+      }
+
+      const labelMap = { warmup: "Warm-up", cooldown: "Cool-down", recovery: "Recovery", rest: "Rest", interval: "Run" };
+      const target = targetRaw
+        ? parseTarget(targetRaw)
+        : /\beasy\b/i.test(lowerLeft)
+          ? parseTarget("easy")
+          : /\b(threshold|tempo)\b/i.test(lowerLeft)
+            ? parseTarget("threshold")
+            : /\b(marathon|mp)\b/i.test(lowerLeft)
+              ? parseTarget("marathon")
+              : /\b(interval|vo2|5k)\b/i.test(lowerLeft)
+                ? parseTarget("interval")
+                : stepType === "warmup" || stepType === "cooldown"
+                  ? parseTarget("easy")
+                  : { type: "no target", value: null, unit: null };
+
+      const prettyName = targetRaw && stepType === "interval"
+        ? `${targetRaw.charAt(0).toUpperCase() + targetRaw.slice(1)} Run`
+        : labelMap[stepType] || "Run";
+
+      const step = {
+        stepName: prettyName.slice(0, 48),
+        stepDescription: line.slice(0, 80),
+        endConditionType,
+        stepType,
+        target,
+      };
+      if (endConditionType === "time") step.stepDuration = Math.max(5, stepDuration || 300);
+      else {
+        step.stepDistance = stepDistance;
+        step.distanceUnit = distanceUnit;
+      }
+      return step;
+    };
+
+    const parseLineToStep = (rawLine) => {
+      const clean = String(rawLine || "").replace(/^[-*•]\s*/, "").trim();
+      if (!clean) return null;
+      // Repeat syntax: 4x (6m @ threshold, 1m @ jog) OR 5x 3m @ 5k / 2m @ easy
+      const parenRep = clean.match(/^(\d{1,2})\s*[x×]\s*\((.+)\)$/i);
+      const slashRep = !parenRep ? clean.match(/^(\d{1,2})\s*[x×]\s+(.+\/.+)$/i) : null;
+      const repMatch = parenRep || slashRep;
+      if (repMatch) {
+        const reps = Math.max(1, Math.min(30, parseInt(repMatch[1], 10)));
+        const parts = repMatch[2].split(parenRep ? /[,;+/]/ : /\//).map((p) => p.trim()).filter(Boolean);
+        const subSteps = parts
+          .map((p, idx) => parseSingleStep(p, idx === 0 ? "interval" : "recovery"))
+          .filter(Boolean);
+        if (subSteps.length > 0) {
+          return {
+            stepName: `${reps}x Repeats`,
+            stepType: "repeat",
+            numberOfIterations: reps,
+            steps: subSteps,
+          };
+        }
+      }
+      return parseSingleStep(clean, "interval");
+    };
+
+    const lines = String(rawText || "").split(/\r?\n/);
+    const blocks = [];
+    let current = null;
+
+    const flush = () => {
+      if (current && current.steps.length > 0) {
+        blocks.push({
+          date: current.date || fallbackDate,
+          workout: {
+            name: (current.name || "Quick Shorthand Run").slice(0, 120),
+            description: "Imported from plain-text shorthand",
+            type: "running",
+            steps: current.steps,
+          },
+        });
+      }
+      current = null;
+    };
+
+    for (const raw of lines) {
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        if (current && current.steps.length > 0) flush();
+        continue;
+      }
+      const dateHeader = trimmed.match(/^(\d{4}-\d{2}-\d{2})(?:\s*[:\-–—]\s*(.*))?$/);
+      if (dateHeader) {
+        flush();
+        current = { date: dateHeader[1], name: (dateHeader[2] || "").trim(), steps: [] };
+        continue;
+      }
+      const parsedStep = parseLineToStep(trimmed);
+      if (parsedStep) {
+        if (!current) current = { date: fallbackDate, name: "", steps: [] };
+        current.steps.push(parsedStep);
+      } else if (!current) {
+        current = { date: fallbackDate, name: trimmed.replace(/^#+\s*/, ""), steps: [] };
+      } else if (!current.name && current.steps.length === 0) {
+        current.name = trimmed.replace(/^#+\s*/, "");
+      }
+    }
+    flush();
+    return blocks;
+  }
+
+  /* -------- GARMIN BINARY .FIT WORKOUT ENCODER (ZERO-DEPENDENCY) -------- */
+  function encodeWorkoutToFit(workout) {
+    const CRC_TABLE = [
+      0x0000, 0xcc01, 0xd801, 0x1400, 0xf001, 0x3c00, 0x2800, 0xe401,
+      0xa001, 0x6c00, 0x7800, 0xb401, 0x5000, 0x9c01, 0x8801, 0x4400,
+    ];
+    const fitCrc16 = (bytes, start = 0, end = bytes.length) => {
+      let crc = 0;
+      for (let i = start; i < end; i++) {
+        const b = bytes[i];
+        let tmp = CRC_TABLE[crc & 0x0f];
+        crc = (crc >> 4) & 0x0fff;
+        crc = crc ^ tmp ^ CRC_TABLE[b & 0x0f];
+        tmp = CRC_TABLE[crc & 0x0f];
+        crc = (crc >> 4) & 0x0fff;
+        crc = crc ^ tmp ^ CRC_TABLE[(b >> 4) & 0x0f];
+      }
+      return crc & 0xffff;
+    };
+
+    const buf = [];
+    const u8 = (v) => buf.push(v & 0xff);
+    const u16 = (v) => {
+      buf.push(v & 0xff, (v >> 8) & 0xff);
+    };
+    const u32 = (v) => {
+      const n = v >>> 0;
+      buf.push(n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >> 24) & 0xff);
+    };
+    const strFixed = (str, len) => {
+      const enc = typeof TextEncoder !== "undefined" ? new TextEncoder().encode(String(str || "")) : Buffer.from(String(str || ""), "utf8");
+      for (let i = 0; i < len - 1; i++) u8(i < enc.length ? enc[i] : 0);
+      u8(0);
+    };
+    const writeDef = (localNum, globalNum, fields) => {
+      u8(0x40 | (localNum & 0x0f)); // definition header
+      u8(0); // reserved
+      u8(0); // little-endian
+      u16(globalNum);
+      u8(fields.length);
+      for (const [fNum, size, baseType] of fields) {
+        u8(fNum);
+        u8(size);
+        u8(baseType);
+      }
+    };
+
+    // Flatten workout steps (including repeat blocks)
+    const flatSteps = [];
+    const intensityMap = { interval: 0, rest: 1, warmup: 2, cooldown: 3, recovery: 4 };
+    const toSpeedMmPerSec = (paceVal, unit) => {
+      const num = Number(paceVal);
+      if (!Number.isFinite(num) || num <= 0) return 0;
+      const meters = unit === "min_per_mi" ? 1609.34 : 1000;
+      return Math.round((meters / (num * 60)) * 1000);
+    };
+
+    const pushLeaf = (s) => {
+      let durType = 5; // open
+      let durVal = 0;
+      if (s.endConditionType === "time" && Number(s.stepDuration) > 0) {
+        durType = 0; // time in ms
+        durVal = Math.round(Number(s.stepDuration) * 1000);
+      } else if (s.endConditionType === "distance" && Number(s.stepDistance) > 0) {
+        durType = 1; // distance in cm
+        const mult = s.distanceUnit === "mile" ? 160934 : s.distanceUnit === "km" ? 100000 : 100;
+        durVal = Math.round(Number(s.stepDistance) * mult);
+      }
+
+      let targetType = 2; // open
+      let targetVal = 0;
+      let low = 0;
+      let high = 0;
+      if (s.target?.type === "pace" && Array.isArray(s.target.value) && s.target.value.length === 2) {
+        targetType = 0; // speed
+        const s1 = toSpeedMmPerSec(s.target.value[0], s.target.unit);
+        const s2 = toSpeedMmPerSec(s.target.value[1], s.target.unit);
+        low = Math.min(s1, s2);
+        high = Math.max(s1, s2);
+      } else if (s.target?.type === "heart rate" && Array.isArray(s.target.value) && s.target.value.length === 2) {
+        targetType = 1; // heart_rate (FIT custom HR = bpm + 100)
+        low = Math.round(Math.min(s.target.value[0], s.target.value[1])) + 100;
+        high = Math.round(Math.max(s.target.value[0], s.target.value[1])) + 100;
+      }
+
+      flatSteps.push({
+        index: flatSteps.length,
+        name: String(s.stepName || s.stepType || "Step").slice(0, 31),
+        durType,
+        durVal,
+        targetType,
+        targetVal,
+        low,
+        high,
+        intensity: intensityMap[s.stepType] ?? 0,
+      });
+    };
+
+    for (const s of workout?.steps || []) {
+      if (s.stepType === "repeat" && Array.isArray(s.steps) && s.steps.length > 0) {
+        const firstIdx = flatSteps.length;
+        for (const sub of s.steps) pushLeaf(sub);
+        flatSteps.push({
+          index: flatSteps.length,
+          name: String(s.stepName || "Repeat").slice(0, 31),
+          durType: 6, // repeat_until_steps_cmplt
+          durVal: firstIdx,
+          targetType: 2,
+          targetVal: Math.max(1, Math.min(50, Number(s.numberOfIterations) || 1)),
+          low: 0,
+          high: 0,
+          intensity: 0,
+        });
+      } else {
+        pushLeaf(s);
+      }
+    }
+
+    // 1. file_id (global 0, local 0)
+    writeDef(0, 0, [
+      [0, 1, 0x00], // type (enum)
+      [1, 2, 0x84], // manufacturer (uint16)
+      [2, 2, 0x84], // product (uint16)
+      [3, 4, 0x8c], // serial_number (uint32z)
+      [4, 4, 0x86], // time_created (uint32)
+    ]);
+    u8(0x00);
+    u8(5); // workout file
+    u16(1); // Garmin
+    u16(1);
+    u32(123456);
+    const fitEpoch = Date.UTC(1989, 11, 31, 0, 0, 0);
+    u32(Math.max(0, Math.floor((Date.now() - fitEpoch) / 1000)));
+
+    // 2. workout (global 26, local 1)
+    const sportMap = { running: 1, cycling: 2, swimming: 5 };
+    writeDef(1, 26, [
+      [4, 1, 0x00], // sport (enum)
+      [6, 2, 0x84], // num_valid_steps (uint16)
+      [8, 48, 0x07], // wkt_name (string)
+    ]);
+    u8(0x01);
+    u8(sportMap[workout?.type] ?? 1);
+    u16(flatSteps.length);
+    strFixed(workout?.name || "Open Garmin Coach Workout", 48);
+
+    // 3. workout_step (global 27, local 2)
+    writeDef(2, 27, [
+      [254, 2, 0x84], // message_index
+      [0, 32, 0x07], // wkt_step_name
+      [1, 1, 0x00], // duration_type
+      [2, 4, 0x86], // duration_value
+      [3, 1, 0x00], // target_type
+      [4, 4, 0x86], // target_value
+      [5, 4, 0x86], // custom_target_value_low
+      [6, 4, 0x86], // custom_target_value_high
+      [7, 1, 0x00], // intensity
+    ]);
+    for (const fs of flatSteps) {
+      u8(0x02);
+      u16(fs.index);
+      strFixed(fs.name, 32);
+      u8(fs.durType);
+      u32(fs.durVal);
+      u8(fs.targetType);
+      u32(fs.targetVal);
+      u32(fs.low);
+      u32(fs.high);
+      u8(fs.intensity);
+    }
+
+    // Build 14-byte FIT header + payload + 2-byte file CRC
+    const dataSize = buf.length;
+    const out = new Uint8Array(14 + dataSize + 2);
+    out[0] = 14; // header size
+    out[1] = 0x20; // protocol version 2.0
+    out[2] = 2140 & 0xff; // profile version 21.40
+    out[3] = (2140 >> 8) & 0xff;
+    out[4] = dataSize & 0xff;
+    out[5] = (dataSize >> 8) & 0xff;
+    out[6] = (dataSize >> 16) & 0xff;
+    out[7] = (dataSize >> 24) & 0xff;
+    out[8] = 0x2e; // '.'
+    out[9] = 0x46; // 'F'
+    out[10] = 0x49; // 'I'
+    out[11] = 0x54; // 'T'
+    const hdrCrc = fitCrc16(out, 0, 12);
+    out[12] = hdrCrc & 0xff;
+    out[13] = (hdrCrc >> 8) & 0xff;
+    out.set(buf, 14);
+    const fileCrc = fitCrc16(out, 0, 14 + dataSize);
+    out[14 + dataSize] = fileCrc & 0xff;
+    out[14 + dataSize + 1] = (fileCrc >> 8) & 0xff;
+    return out;
   }
 
   /* ==================== BROWSER RUNTIME ==================== */
@@ -887,6 +1290,59 @@
         });
       };
 
+      const renderConsistencyHeatmap = () => {
+        const hmGrid = $("w-heatmap-grid");
+        const hmMeta = $("w-heatmap-meta");
+        if (!hmGrid) return;
+        const today = new Date();
+        today.setHours(12, 0, 0, 0);
+        const dow = (today.getDay() + 6) % 7; // 0=Mon..6=Sun
+        const endSun = new Date(today.getFullYear(), today.getMonth(), today.getDate() + (6 - dow));
+        const startMon = new Date(endSun.getFullYear(), endSun.getMonth(), endSun.getDate() - 111); // 16 weeks = 112 days
+
+        const doneByDate = {};
+        const planByDate = {};
+        for (const g of st.garminItems || []) {
+          if (!g.date) continue;
+          if (g.itemType === "workout") {
+            planByDate[g.date] = (planByDate[g.date] || 0) + 1;
+          } else {
+            const mins = g.durationSecs ? Math.round(g.durationSecs / 60) : g.distanceKm ? Math.round(g.distanceKm * 6) : 35;
+            doneByDate[g.date] = (doneByDate[g.date] || 0) + Math.max(15, mins);
+          }
+        }
+        for (const e of st.entries) {
+          if (!e.date) continue;
+          planByDate[e.date] = (planByDate[e.date] || 0) + 1;
+        }
+
+        let activeDays = 0;
+        let plannedDays = 0;
+        const cells = [];
+        for (let i = 0; i < 112; i++) {
+          const d = new Date(startMon.getFullYear(), startMon.getMonth(), startMon.getDate() + i);
+          const iso = isoDate(d);
+          const mins = doneByDate[iso] || 0;
+          const planned = planByDate[iso] || 0;
+          let cls = "";
+          let tip = `${iso}: Rest day`;
+          if (mins > 0) {
+            activeDays++;
+            cls = mins >= 65 ? " lvl-3" : mins >= 35 ? " lvl-2" : " lvl-1";
+            tip = `${iso}: ${mins}m completed on Garmin`;
+          } else if (planned > 0) {
+            plannedDays++;
+            cls = " lvl-plan";
+            tip = `${iso}: ${planned} scheduled run${planned > 1 ? "s" : ""}`;
+          }
+          cells.push(`<div class="hm-cell${cls}" title="${esc(tip)}"></div>`);
+        }
+        hmGrid.innerHTML = cells.join("");
+        if (hmMeta) {
+          hmMeta.textContent = `${activeDays} active · ${plannedDays} planned (16 wks)`;
+        }
+      };
+
       const renderCalendar = () => {
         const grid = $("w-cal-grid");
         const todayIso = isoDate(new Date());
@@ -913,12 +1369,15 @@
         const visibleSet = new Set(dates.map(isoDate));
         const visEntries = st.entries.filter((e) => visibleSet.has(e.date));
         const totalMin = visEntries.reduce((acc, e) => acc + estimateWorkoutMinutes(e.workout), 0);
+        const scheduledGarmin = (st.garminItems || []).filter((g) => g.itemType === "workout" && g.garminId);
+        const upcomingGarmin = scheduledGarmin.filter((g) => g.date >= todayIso);
         $("w-cal-summary").textContent = `${visEntries.length} runs · ${Math.floor(totalMin / 60)}h ${totalMin % 60}m`;
         const isEmpty = st.entries.length === 0 && (st.garminItems || []).length === 0;
+        const hasRemovable = st.entries.length > 0 || scheduledGarmin.length > 0;
         if ($("w-empty-banner")) $("w-empty-banner").classList.toggle("hidden", !isEmpty);
         if ($("w-cal-legend")) $("w-cal-legend").classList.toggle("hidden", isEmpty);
-        if ($("w-clear-upcoming")) $("w-clear-upcoming").classList.toggle("hidden", st.entries.length === 0);
-        if ($("w-bulk-remove-btn")) $("w-bulk-remove-btn").classList.toggle("hidden", st.entries.length === 0);
+        if ($("w-clear-upcoming")) $("w-clear-upcoming").classList.toggle("hidden", st.entries.length === 0 && upcomingGarmin.length === 0);
+        if ($("w-bulk-remove-btn")) $("w-bulk-remove-btn").classList.toggle("hidden", !hasRemovable);
         if ($("w-push-all-btn")) {
           const upCount = st.entries.filter((e) => e.date >= todayIso).length;
           $("w-push-all-btn").textContent = upCount > 0 ? `Send All to Watch (${upCount})` : "Send All to Watch";
@@ -940,9 +1399,21 @@
             const garminChips = (garminByDate[iso] || [])
               .map((g) => {
                 const meta = g.distanceKm ? `${g.distanceKm}k` : g.durationSecs ? `${Math.round(g.durationSecs / 60)}m` : "Garmin";
-                const gAttr = g.workoutId ? ` data-gwid="${esc(g.workoutId)}" data-gdate="${esc(g.date)}" data-gtitle="${esc(g.title)}"` : "";
-                return `<div class="cal-chip garmin-done"${gAttr} title="${g.workoutId ? "Click to load & edit this Garmin workout" : `Synced from Garmin Connect: ${esc(g.title)}`}">
-                  <span class="cal-chip-title">${g.workoutId ? "✎ " : "✓ "}${esc(g.title)}</span>
+                const isScheduled = g.itemType === "workout" && g.garminId;
+                const bulkKey = isScheduled ? `g:${g.garminId}` : "";
+                const isBulkSel = st.bulkMode && bulkKey && st.bulkSelected.has(bulkKey);
+                const selCls = isBulkSel ? " bulk-selected" : "";
+                const gAttr = [
+                  g.workoutId ? `data-gwid="${esc(g.workoutId)}"` : "",
+                  isScheduled ? `data-gsid="${esc(g.garminId)}"` : "",
+                  `data-gdate="${esc(g.date)}"`,
+                  `data-gtitle="${esc(g.title)}"`,
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+                const prefix = st.bulkMode && isScheduled ? (isBulkSel ? "☑ " : "☐ ") : g.workoutId ? "✎ " : "✓ ";
+                return `<div class="cal-chip garmin-done${selCls}" ${gAttr} title="${g.workoutId ? "Click to load & edit this Garmin workout" : `Synced from Garmin Connect: ${esc(g.title)}`}">
+                  <span class="cal-chip-title">${prefix}${esc(g.title)}</span>
                   <span class="cal-chip-meta mono">${esc(meta)}</span>
                 </div>`;
               })
@@ -969,9 +1440,18 @@
           })
           .join("");
 
-        grid.querySelectorAll(".cal-chip[data-gwid]").forEach((chip) => {
+        renderConsistencyHeatmap();
+
+        grid.querySelectorAll(".cal-chip[data-gwid], .cal-chip[data-gsid]").forEach((chip) => {
           chip.addEventListener("click", async (ev) => {
             ev.stopPropagation();
+            if (st.bulkMode && chip.dataset.gsid) {
+              const key = `g:${chip.dataset.gsid}`;
+              if (st.bulkSelected.has(key)) st.bulkSelected.delete(key);
+              else st.bulkSelected.add(key);
+              renderCalendar();
+              return;
+            }
             const gwid = chip.dataset.gwid;
             if (!gwid) return;
             showToast(`Loading ${chip.dataset.gtitle || "Garmin workout"}…`);
@@ -1515,16 +1995,28 @@
         renderCalendar();
       });
       $("w-bulk-all")?.addEventListener("click", () => {
-        if (st.bulkSelected.size === st.entries.length) st.bulkSelected.clear();
-        else st.entries.forEach((e) => st.bulkSelected.add(e.id));
+        const scheduledGarmin = (st.garminItems || []).filter((g) => g.itemType === "workout" && g.garminId);
+        const totalSelectable = st.entries.length + scheduledGarmin.length;
+        if (st.bulkSelected.size === totalSelectable) {
+          st.bulkSelected.clear();
+        } else {
+          st.entries.forEach((e) => st.bulkSelected.add(e.id));
+          scheduledGarmin.forEach((g) => st.bulkSelected.add(`g:${g.garminId}`));
+        }
         renderCalendar();
       });
       $("w-bulk-delete")?.addEventListener("click", async () => {
-        const ids = Array.from(st.bulkSelected);
-        if (!ids.length) return showToast("Select at least one run to delete");
-        st.suppressCloudSyncUntil = Date.now() + 4000;
-        st.entries = st.entries.filter((e) => !st.bulkSelected.has(e.id));
-        if (st.bulkSelected.has(st.selectedId)) {
+        const allKeys = Array.from(st.bulkSelected);
+        if (!allKeys.length) return showToast("Select at least one run to delete");
+        const draftIds = allKeys.filter((k) => !k.startsWith("g:"));
+        const garminSchedIds = allKeys.filter((k) => k.startsWith("g:")).map((k) => k.slice(2));
+        const draftSet = new Set(draftIds);
+        const gSet = new Set(garminSchedIds);
+
+        st.suppressCloudSyncUntil = Date.now() + 8000;
+        st.entries = st.entries.filter((e) => !draftSet.has(e.id));
+        st.garminItems = (st.garminItems || []).filter((g) => !(g.itemType === "workout" && gSet.has(String(g.garminId))));
+        if (draftSet.has(st.selectedId)) {
           st.selectedId = null;
           st.draft = null;
         }
@@ -1532,13 +2024,27 @@
         st.bulkMode = false;
         renderCalendar();
         renderBuilder();
-        if (window.OGCFirebase?.auth?.currentUser) {
-          await Promise.all(ids.map((id) => window.OGCFirebase.deleteWorkout(id).catch(() => {})));
+
+        if (draftIds.length && window.OGCFirebase?.auth?.currentUser) {
+          await Promise.all(draftIds.map((id) => window.OGCFirebase.deleteWorkout(id).catch(() => {})));
         }
-        showToast(`Deleted ${ids.length} run${ids.length === 1 ? "" : "s"} ✓`);
+        let unschedOk = 0;
+        if (garminSchedIds.length) {
+          for (const sid of garminSchedIds) {
+            try {
+              await garminAuthedFetch(`/api/garmin/schedule/${encodeURIComponent(sid)}`, { method: "DELETE" });
+              unschedOk++;
+            } catch {
+              // continue unscheduling remaining items
+            }
+          }
+        }
+        st.suppressCloudSyncUntil = Date.now() + 1500;
+        const removedTotal = draftIds.length + unschedOk;
+        showToast(`Removed ${removedTotal} run${removedTotal === 1 ? "" : "s"} ✓`);
       });
 
-      // ---------------- PASTE FROM AI MODAL ----------------
+      // ---------------- PASTE FROM AI / SHORTHAND MODAL ----------------
       const pasteModal = $("paste-ai-modal");
       if (pasteModal && $("w-paste-ai-btn")) {
         const showPaErr = (msg) => {
@@ -1580,25 +2086,34 @@
           e.preventDefault();
           showPaErr("");
           const raw = ($("pa-json-input")?.value || "").trim();
-          if (!raw) return showPaErr("Paste the JSON reply from your AI first.");
-          let parsed;
-          try {
-            const stripped = raw.replace(/```(?:json)?|```/gi, "").trim();
-            const firstBrace = stripped.search(/[\[{]/);
-            const lastBrace = Math.max(stripped.lastIndexOf("}"), stripped.lastIndexOf("]"));
-            const slice = firstBrace >= 0 && lastBrace > firstBrace ? stripped.slice(firstBrace, lastBrace + 1) : stripped;
-            parsed = JSON.parse(slice);
-          } catch {
-            return showPaErr("Could not read JSON. Make sure you copied the full JSON block from your AI.");
-          }
+          if (!raw) return showPaErr("Type plain-text steps or paste JSON from your AI first.");
 
           const fallbackDate = $("pa-default-date")?.value || isoDate(new Date());
           let rawItems = [];
-          if (Array.isArray(parsed)) rawItems = parsed;
-          else if (Array.isArray(parsed?.items)) rawItems = parsed.items;
-          else if (Array.isArray(parsed?.add)) rawItems = parsed.add;
-          else if (parsed?.workout) rawItems = [parsed];
-          else if (parsed?.steps) rawItems = [{ date: parsed.date || fallbackDate, workout: parsed }];
+          let parsedJson = null;
+
+          // Try JSON first if it looks like JSON
+          const stripped = raw.replace(/```(?:json)?|```/gi, "").trim();
+          const firstBrace = stripped.search(/[\[{]/);
+          const lastBrace = Math.max(stripped.lastIndexOf("}"), stripped.lastIndexOf("]"));
+          if (firstBrace >= 0 && lastBrace > firstBrace) {
+            try {
+              parsedJson = JSON.parse(stripped.slice(firstBrace, lastBrace + 1));
+            } catch {
+              parsedJson = null;
+            }
+          }
+
+          if (parsedJson) {
+            if (Array.isArray(parsedJson)) rawItems = parsedJson;
+            else if (Array.isArray(parsedJson?.items)) rawItems = parsedJson.items;
+            else if (Array.isArray(parsedJson?.add)) rawItems = parsedJson.add;
+            else if (parsedJson?.workout) rawItems = [parsedJson];
+            else if (parsedJson?.steps) rawItems = [{ date: parsedJson.date || fallbackDate, workout: parsedJson }];
+          } else {
+            // Fall back to plain-text workout shorthand parser
+            rawItems = parseWorkoutShorthand(raw, getLiveZones(), fallbackDate);
+          }
 
           const imported = [];
           let seq = 1;
@@ -1610,7 +2125,7 @@
               id: `w-${Date.now()}-${seq++}`,
               date: dt,
               workout: {
-                name: String(w.name || "AI Workout").slice(0, 120),
+                name: String(w.name || "Imported Workout").slice(0, 120),
                 description: String(w.description || "").slice(0, 1000),
                 type: w.type || "running",
                 steps: w.steps,
@@ -1619,7 +2134,7 @@
           }
 
           if (!imported.length) {
-            return showPaErr("No valid workouts with steps found in that JSON.");
+            return showPaErr("Could not parse workout steps. Try lines like 'warmup 10m @ easy' and '4x (6m @ threshold, 1m @ jog)', or paste valid AI JSON.");
           }
 
           pasteModal.classList.add("hidden");
@@ -1644,43 +2159,65 @@
               handleAuthUiError(err);
             }
           }
-          showToast(`Added ${imported.length} AI workout${imported.length === 1 ? "" : "s"} to your calendar ✓`);
+          showToast(`Added ${imported.length} workout${imported.length === 1 ? "" : "s"} to your calendar ✓`);
         });
       }
 
       $("w-clear-upcoming")?.addEventListener("click", async () => {
         const todayIso = isoDate(new Date());
-        const upcoming = st.entries.filter((e) => e.date >= todayIso);
-        const allCount = st.entries.length;
-        if (!allCount) return;
+        const upcomingDrafts = st.entries.filter((e) => e.date >= todayIso);
+        const upcomingGarmin = (st.garminItems || []).filter((g) => g.itemType === "workout" && g.garminId && g.date >= todayIso);
+        const allDraftCount = st.entries.length;
+        const totalUpcoming = upcomingDrafts.length + upcomingGarmin.length;
+        if (!allDraftCount && !upcomingGarmin.length) return;
 
         const opts = [];
-        if (upcoming.length > 0) {
+        if (totalUpcoming > 0) {
+          const breakdown = [
+            upcomingDrafts.length ? `${upcomingDrafts.length} planned` : "",
+            upcomingGarmin.length ? `${upcomingGarmin.length} on Garmin Watch` : "",
+          ]
+            .filter(Boolean)
+            .join(" + ");
           opts.push({
-            value: "upcoming",
-            label: `Clear upcoming planned runs (${upcoming.length})`,
-            detail: "Removes planned workouts from today onward. Past runs and synced Garmin activities stay untouched.",
+            value: "upcoming_all",
+            label: `Clear all upcoming runs (${totalUpcoming}: ${breakdown})`,
+            detail: "Removes upcoming planned drafts and unschedules upcoming workouts from Garmin Connect. Completed history stays untouched.",
           });
         }
-        opts.push({
-          value: "all",
-          label: `Reset entire planned calendar (${allCount} runs)`,
-          detail: "Removes every planned workout on your calendar (synced Garmin Connect history is never deleted).",
-        });
+        if (upcomingDrafts.length > 0 && upcomingGarmin.length > 0) {
+          opts.push({
+            value: "upcoming_drafts",
+            label: `Clear planned drafts only (${upcomingDrafts.length})`,
+            detail: "Leaves workouts already scheduled on Garmin Connect untouched.",
+          });
+        }
+        if (allDraftCount > 0) {
+          opts.push({
+            value: "all_drafts",
+            label: `Reset entire planned calendar (${allDraftCount} drafts${upcomingGarmin.length ? ` + ${upcomingGarmin.length} Garmin` : ""})`,
+            detail: "Clears all planned drafts and unschedules upcoming Garmin workouts. Past completed Garmin runs are never deleted.",
+          });
+        }
 
         const choice = await askConflictChoice({
-          title: "Reset Planned Calendar",
-          desc: "Choose what to clear from your Open Garmin Coach calendar.",
+          title: "Reset Calendar",
+          desc: "Choose what to clear from your calendar and Garmin Connect.",
           options: opts,
         });
         if (!choice) return;
 
-        const targets = choice === "all" ? [...st.entries] : upcoming;
-        const ids = targets.map((e) => e.id);
-        const idSet = new Set(ids);
-        st.suppressCloudSyncUntil = Date.now() + 5000;
-        st.entries = st.entries.filter((e) => !idSet.has(e.id));
-        if (idSet.has(st.selectedId)) {
+        const targetDrafts = choice === "all_drafts" ? [...st.entries] : upcomingDrafts;
+        const targetGarmin = choice === "upcoming_drafts" ? [] : upcomingGarmin;
+        const draftIds = targetDrafts.map((e) => e.id);
+        const draftSet = new Set(draftIds);
+        const garminSchedIds = targetGarmin.map((g) => String(g.garminId));
+        const gSet = new Set(garminSchedIds);
+
+        st.suppressCloudSyncUntil = Date.now() + 10000;
+        st.entries = st.entries.filter((e) => !draftSet.has(e.id));
+        st.garminItems = (st.garminItems || []).filter((g) => !(g.itemType === "workout" && gSet.has(String(g.garminId))));
+        if (draftSet.has(st.selectedId)) {
           st.selectedId = null;
           st.draft = null;
         }
@@ -1688,10 +2225,25 @@
         st.bulkMode = false;
         renderCalendar();
         renderBuilder();
-        if (window.OGCFirebase?.auth?.currentUser) {
-          await Promise.all(ids.map((id) => window.OGCFirebase.deleteWorkout(id).catch(() => {})));
+
+        if (draftIds.length && window.OGCFirebase?.auth?.currentUser) {
+          await Promise.all(draftIds.map((id) => window.OGCFirebase.deleteWorkout(id).catch(() => {})));
         }
-        showToast(`Cleared ${ids.length} planned run${ids.length === 1 ? "" : "s"} ✓`);
+        let unschedOk = 0;
+        if (garminSchedIds.length) {
+          showToast(`Unscheduling ${garminSchedIds.length} Garmin run${garminSchedIds.length === 1 ? "" : "s"}…`);
+          for (const sid of garminSchedIds) {
+            try {
+              await garminAuthedFetch(`/api/garmin/schedule/${encodeURIComponent(sid)}`, { method: "DELETE" });
+              unschedOk++;
+            } catch {
+              // continue
+            }
+          }
+        }
+        st.suppressCloudSyncUntil = Date.now() + 1500;
+        const totalRemoved = draftIds.length + unschedOk;
+        showToast(`Cleared ${totalRemoved} upcoming run${totalRemoved === 1 ? "" : "s"} ✓`);
       });
 
       $("w-generate-btn").addEventListener("click", async () => {
@@ -2074,12 +2626,29 @@
         }
       });
 
-      $("b-copy-json").addEventListener("click", async () => {
+      $("b-copy-json")?.addEventListener("click", async () => {
         await navigator.clipboard.writeText(JSON.stringify(cleanWorkoutForExport(st.draft.workout), null, 2));
         showToast("Copied Garmin workout JSON ✓");
       });
 
-      $("b-copy-prompt").addEventListener("click", async () => {
+      $("b-download-fit-btn")?.addEventListener("click", () => {
+        if (!st.draft?.workout?.steps?.length) return showToast("Add at least one step first");
+        const fitBytes = encodeWorkoutToFit(st.draft.workout);
+        const slug = String(st.draft.workout.name || "workout")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "")
+          .slice(0, 48) || "workout";
+        const blob = new Blob([fitBytes], { type: "application/octet-stream" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${slug}.fit`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast(`Downloaded ${slug}.fit ✓`);
+      });
+
+      $("b-copy-prompt")?.addEventListener("click", async () => {
         const prompt = `Upload and schedule this workout on ${st.draft.date} using open-garmin-coach:\n\n${JSON.stringify(cleanWorkoutForExport(st.draft.workout), null, 2)}`;
         await navigator.clipboard.writeText(prompt);
         showToast("Copied MCP prompt ✓");
@@ -2631,7 +3200,10 @@
               </div>
               <ul class="phil-points">${p.points.map((pt) => `<li>${esc(pt)}</li>`).join("")}</ul>
               <div class="phil-sig"><strong>Signature:</strong> ${esc(p.signature)}</div>
-              <a class="pathway-link" href="workouts.html?phil=${encodeURIComponent(p.id)}">Build a block with ${esc(p.name)} →</a>
+              <div class="phil-links">
+                <a class="pathway-link" href="workouts.html?phil=${encodeURIComponent(p.id)}">Build a block with ${esc(p.name)} →</a>
+                ${p.source ? `<a class="phil-source-link" href="${esc(p.source.url)}" target="_blank" rel="noopener noreferrer">${esc(p.source.label)} ↗</a>` : ""}
+              </div>
             </article>`
           )
           .join("");
@@ -2892,6 +3464,8 @@
       calculateZones,
       generateSampleWeek,
       buildBulkPayload,
+      parseWorkoutShorthand,
+      encodeWorkoutToFit,
     };
   }
 })();

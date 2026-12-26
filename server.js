@@ -345,6 +345,17 @@ app.post("/api/garmin/push", requireFirebaseUser, async (req, res) => {
   }
 });
 
+app.delete("/api/garmin/schedule/:scheduleId", requireFirebaseUser, async (req, res) => {
+  try {
+    const sess = await getOrRestoreGarminSession(req.user.uid);
+    if (!sess) return res.status(401).json({ error: "Connect Garmin first." });
+    const result = await garminBridge.unscheduleGarminWorkout(sess, req.params.scheduleId);
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : "Could not unschedule Garmin workout." });
+  }
+});
+
 // Fallback routes for clean URLs
 app.get("/workouts", (_req, res) => res.sendFile(path.join(DOCS_DIR, "workouts.html")));
 app.get("/learn", (_req, res) => res.sendFile(path.join(DOCS_DIR, "learn.html")));
